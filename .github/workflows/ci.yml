@@ -21,11 +21,11 @@ jobs:
           cache: maven
 
       - name: Build, test and check coverage
-        run: mvn -B verify
+        run: mvn -B -f billing-payment/pom.xml verify
 
       - name: Keep the coverage report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: jacoco-report
-          path: target/site/jacoco
+          path: billing-payment/target/site/jacoco

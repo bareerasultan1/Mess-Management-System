@@ -10,7 +10,9 @@ An automated backend system for managing GIKI mess attendance, student billing, 
 
 ---
 
-## Billing and Online Payment modules (Mahvash Imran, branch `Billing&PaymentSystem`)
+## Billing and Online Payment modules (Mahvash Imran, folder `billing-payment/`)
+
+Run the Maven commands below from inside `billing-payment/`.
 
 ### Requirements
 Java 22 and Maven 3.9+. Running the tests needs nothing else (they start their own embedded PostgreSQL).
@@ -21,7 +23,7 @@ Running the demo needs a PostgreSQL server (see "Run against PostgreSQL" below).
 mvn clean verify
 ```
 `verify` compiles, runs all tests and **fails if line coverage drops below 60%**. Open
-`target/site/jacoco/index.html` for the coverage report. A GitHub Actions workflow
+`billing-payment/target/site/jacoco/index.html` for the coverage report. A GitHub Actions workflow
 (`.github/workflows/ci.yml`) runs the same command on every push and pull request.
 
 ### Run against PostgreSQL
@@ -42,7 +44,7 @@ mvn clean verify
    ```
 5. Open pgAdmin (or psql) and inspect `student_ledgers`, `bills`, `bill_items`, `payment_transactions`.
 
-### Package layout (`src/main/java/com/giki/mess`)
+### Package layout (`billing-payment/src/main/java/com/giki/mess`)
 | Package | Contents |
 | --- | --- |
 | `billing.model / service / strategy / config / exception` | ledger, bill, billing engine, **Strategy** tariffs, rates, billing errors |
