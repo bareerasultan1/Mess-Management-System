@@ -3,6 +3,7 @@ package com.giki.mess.repository;
 import com.giki.mess.billing.model.Bill;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /**
  * BILLING REPOSITORY INTERFACE
@@ -19,6 +20,12 @@ import java.util.Optional;
  */
 @SuppressWarnings("checkstyle:abbreviationaswordinname") // I-prefix convention approved in the M1 design
 public interface IBillRepository extends IRepository<Bill, String> {
+
+    /**
+     * Runs {@code work} while no other thread can run work for, or save, the same bill.
+     * Lock order: take the bill lock before any ledger lock.
+     */
+    <T> T withBillLock(String billId, Supplier<T> work);
 
     /**
      * Finds the bill for a specific student in a specific month and year.

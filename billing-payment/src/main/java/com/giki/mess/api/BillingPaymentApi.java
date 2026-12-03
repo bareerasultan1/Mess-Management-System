@@ -169,6 +169,8 @@ public class BillingPaymentApi {
                 case "BILL_ALREADY_PAID" -> new ErrorInfo(p.getErrorCode(), "This bill is already paid.");
                 case "AMOUNT_EXCEEDS_DUE" -> new ErrorInfo(p.getErrorCode(),
                     "The amount is more than what is currently owed on this bill.");
+                case "RECONCILIATION_REQUIRED" -> new ErrorInfo(p.getErrorCode(),
+                    "This payment needs to be checked with the provider before it can be recorded.");
                 default -> new ErrorInfo("PAYMENT_FAILED", "The payment could not be processed.");
             };
         }

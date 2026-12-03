@@ -6,6 +6,7 @@ import com.giki.mess.billing.model.StudentLedger;
 import com.giki.mess.common.Money;
 import com.giki.mess.repository.ILedgerRepository;
 import com.giki.mess.repository.PersistenceException;
+import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -15,6 +16,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Supplier;
 
 /**
  * PostgreSQL storage of student ledgers.
@@ -41,36 +44,51 @@ public class PostgresLedgerRepository implements ILedgerRepository {
 
     private final PostgresDatabase db;
     private final ConcurrentMap<String, StudentLedger> cache = new ConcurrentHashMap<>();
-    private final ConcurrentMap<String, Object> writeLocks = new ConcurrentHashMap<>();
+    private final ConcurrentMap<String, ReentrantLock> writeLocks = new ConcurrentHashMap<>();
 
     public PostgresLedgerRepository(PostgresDatabase db) {
         this.db = db;
     }
 
     @Override
+    public <T> T withLedgerLock(String studentId, Supplier<T> work) {
+        ReentrantLock lock = writeLocks.computeIfAbsent(studentId, k -> new ReentrantLock());
+        lock.lock();
+        try {
+            return work.get();
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    @Override
     public StudentLedger save(StudentLedger ledger) {
-        Object lock = writeLocks.computeIfAbsent(ledger.getStudentId(), k -> new Object());
-        synchronized (lock) {
-            LedgerSnapshot s = ledger.snapshot();
+        return withLedgerLock(ledger.getStudentId(), () -> {
             try {
                 db.inTransaction(c -> {
-                    try (PreparedStatement ps = c.prepareStatement(UPSERT)) {
-                        ps.setString(1, ledger.getStudentId());
-                        ps.setString(2, ledger.getCategory().name());
-                        ps.setLong(3, s.balance().paisa());
-                        ps.setInt(4, s.unbilledMealCount());
-                        ps.setString(5, s.status().name());
-                        ps.setObject(6, LocalDateTime.now());
-                        ps.executeUpdate();
-                    }
+                    write(c, ledger);
                     return null;
                 });
             } catch (SQLException e) {
                 throw new PersistenceException("Could not save ledger", e);
             }
             cache.put(ledger.getStudentId(), ledger);
+            return ledger;
+        });
+    }
+
+    /** Writes the ledger on an open transaction. */
+    static void write(Connection c, StudentLedger ledger) throws SQLException {
+        LedgerSnapshot s = ledger.snapshot();
+        try (PreparedStatement ps = c.prepareStatement(UPSERT)) {
+            ps.setString(1, ledger.getStudentId());
+            ps.setString(2, ledger.getCategory().name());
+            ps.setLong(3, s.balance().paisa());
+            ps.setInt(4, s.unbilledMealCount());
+            ps.setString(5, s.status().name());
+            ps.setObject(6, LocalDateTime.now());
+            ps.executeUpdate();
         }
-        return ledger;
     }
 
     @Override
@@ -133,8 +151,7 @@ public class PostgresLedgerRepository implements ILedgerRepository {
 
     @Override
     public void deleteById(String studentId) {
-        Object lock = writeLocks.computeIfAbsent(studentId, k -> new Object());
-        synchronized (lock) {
+        withLedgerLock(studentId, () -> {
             try {
                 db.inTransaction(c -> {
                     try (PreparedStatement ps = c.prepareStatement(
@@ -148,6 +165,7 @@ public class PostgresLedgerRepository implements ILedgerRepository {
                 throw new PersistenceException("Could not delete ledger", e);
             }
             cache.remove(studentId);
-        }
+            return null;
+        });
     }
 }
