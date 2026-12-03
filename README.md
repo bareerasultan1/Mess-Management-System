@@ -42,7 +42,7 @@ mvn clean verify
    ```bash
    mvn -q compile exec:java
    ```
-5. Open pgAdmin (or psql) and inspect `student_ledgers`, `bills`, `bill_items`, `payment_transactions`.
+5. Open pgAdmin (or psql) and inspect `student_ledgers`, `bills`, `bill_items`, `payment_transactions`, `processed_scan_events`.
 
 ### Package layout (`billing-payment/src/main/java/com/giki/mess`)
 | Package | Contents |
