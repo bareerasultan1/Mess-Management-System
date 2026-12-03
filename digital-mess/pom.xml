@@ -33,6 +33,13 @@
   </dependencies>
 
   <build>
+    <resources>
+      <resource>
+        <directory>db</directory>
+        <targetPath>attendance</targetPath>
+        <includes><include>schema.sql</include></includes>
+      </resource>
+    </resources>
     <plugins>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
@@ -50,7 +57,7 @@
       <plugin>
         <groupId>org.jacoco</groupId>
         <artifactId>jacoco-maven-plugin</artifactId>
-        <version>0.8.12</version>
+        <version>0.8.14</version>
         <executions>
           <execution>
             <goals><goal>prepare-agent</goal></goals>

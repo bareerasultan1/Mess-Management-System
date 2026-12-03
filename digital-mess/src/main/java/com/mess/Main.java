@@ -107,6 +107,10 @@ public final class Main {
             return;
         }
         System.out.println("Logged in as " + user.getFullName() + " (" + user.getRole() + ")");
+        if (user.getRole() == Role.STUDENT) {
+            System.out.println("A staff or admin account is required to operate the terminal.");
+            return;
+        }
         System.out.println("Simulate a terminal scan:  RFID <hex>  |  BIO FP-<number>  |  quit");
 
         BiometricDeviceAdapter reader = new BiometricDeviceAdapter();

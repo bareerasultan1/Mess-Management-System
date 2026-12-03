@@ -16,11 +16,13 @@ import com.mess.repository.IUserRepository;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Function;
 
 /**
  * Decides whether a scan is a mess ENTRY or EXIT and records it.
@@ -28,13 +30,12 @@ import java.util.concurrent.locks.ReentrantLock;
  * Rules
  *  1. The credential must belong to an active student.
  *  2. A second scan within the debounce time (default 5 s) is a double scan and is rejected.
- *  3. If the student's last scan today was IN, this scan is OUT (same meal as the IN).
+ *  3. An open visit today can end with an OUT until another meal window starts.
  *  4. Otherwise it is an IN, allowed only inside a meal window, and only once per meal per day.
  *
  * Thread safety: "read last scan, decide, save" must be atomic per student, so
- * each student id has its own ReentrantLock. Different students never block each
- * other. All other fields are final and immutable. The unique index
- * uq_one_entry_per_meal in the database is a second line of defence.
+ * each student id has its own ReentrantLock. JDBC also holds a database row lock
+ * for the decision so independent application processes share the same ordering.
  */
 public class AttendanceTracker {
 
@@ -42,7 +43,7 @@ public class AttendanceTracker {
 
     private final IUserRepository users;
     private final IScanLogRepository scanLogs;
-    private final MealSchedule schedule;
+    private final Function<LocalTime, Optional<MealType>> mealAt;
     private final AttendanceSubject subject;
     private final ZoneId zone;
     private final Duration debounce;
@@ -50,9 +51,15 @@ public class AttendanceTracker {
 
     public AttendanceTracker(IUserRepository users, IScanLogRepository scanLogs, MealSchedule schedule,
                              AttendanceSubject subject, ZoneId zone, Duration debounce) {
+        this(users, scanLogs, schedule::mealAt, subject, zone, debounce);
+    }
+
+    public AttendanceTracker(IUserRepository users, IScanLogRepository scanLogs,
+                             Function<LocalTime, Optional<MealType>> mealAt,
+                             AttendanceSubject subject, ZoneId zone, Duration debounce) {
         this.users = Objects.requireNonNull(users);
         this.scanLogs = Objects.requireNonNull(scanLogs);
-        this.schedule = Objects.requireNonNull(schedule);
+        this.mealAt = Objects.requireNonNull(mealAt);
         this.subject = Objects.requireNonNull(subject);
         this.zone = Objects.requireNonNull(zone);
         this.debounce = Objects.requireNonNull(debounce);
@@ -76,11 +83,14 @@ public class AttendanceTracker {
             throw new ScanRejectedException(Reason.NOT_A_STUDENT, "Only students can scan into the mess");
         }
 
+        var localTime = event.scannedAt().atZone(zone);
+        Optional<MealType> currentMeal = mealAt.apply(localTime.toLocalTime());
         ReentrantLock lock = locks.computeIfAbsent(user.getId(), id -> new ReentrantLock());
         ScanLog saved;
         lock.lock();
         try {
-            saved = decideAndSave(user, event);
+            saved = scanLogs.withStudentLock(user.getId(),
+                    repository -> decideAndSave(repository, user, event, localTime.toLocalDate(), currentMeal));
         } finally {
             lock.unlock();
         }
@@ -91,22 +101,21 @@ public class AttendanceTracker {
         return new ScanResult(saved.scanType(), saved.mealType(), user.getFullName(), saved.scannedAt());
     }
 
-    private ScanLog decideAndSave(User user, ScanEvent event) {
+    private ScanLog decideAndSave(IScanLogRepository scanLogs, User user, ScanEvent event,
+                                  LocalDate today, Optional<MealType> currentMeal) {
         Optional<ScanLog> last = scanLogs.findLastScan(user.getId());
-        LocalDate today = event.scannedAt().atZone(zone).toLocalDate();
 
-        if (last.isPresent() && isDoubleScan(last.get().scannedAt(), event.scannedAt())) {
-            throw new ScanRejectedException(Reason.DUPLICATE_SCAN, "Duplicate scan, please wait a moment");
-        }
+        last.ifPresent(scan -> validateScanTime(scan.scannedAt(), event.scannedAt()));
 
         ScanType type;
         MealType meal;
-        if (last.isPresent() && last.get().scanType() == ScanType.IN && last.get().scanDate().equals(today)) {
+        if (last.isPresent() && last.get().scanType() == ScanType.IN && last.get().scanDate().equals(today)
+                && (currentMeal.isEmpty() || currentMeal.get() == last.get().mealType())) {
             type = ScanType.OUT;
             meal = last.get().mealType();
         } else {
             type = ScanType.IN;
-            meal = schedule.mealAt(event.scannedAt().atZone(zone).toLocalTime())
+            meal = currentMeal
                     .orElseThrow(() -> new ScanRejectedException(Reason.OUTSIDE_MEAL_WINDOW,
                             "Mess is not serving a meal right now"));
             if (scanLogs.hasEntry(user.getId(), meal, today)) {
@@ -124,7 +133,13 @@ public class AttendanceTracker {
         }
     }
 
-    private boolean isDoubleScan(Instant previous, Instant current) {
-        return Duration.between(previous, current).abs().compareTo(debounce) < 0;
+    private void validateScanTime(Instant previous, Instant current) {
+        Duration interval = Duration.between(previous, current);
+        if (interval.isNegative()) {
+            throw new ScanRejectedException(Reason.OUT_OF_ORDER_SCAN, "Scan arrived before the last recorded scan");
+        }
+        if (interval.compareTo(debounce) < 0) {
+            throw new ScanRejectedException(Reason.DUPLICATE_SCAN, "Duplicate scan, please wait a moment");
+        }
     }
 }

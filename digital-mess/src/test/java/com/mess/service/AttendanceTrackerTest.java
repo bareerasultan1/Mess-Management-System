@@ -130,6 +130,22 @@ class AttendanceTrackerTest {
     }
 
     @Test
+    void delayedTerminalEventCannotReverseAnAcceptedScan() {
+        tracker.processScan(scan(ALI, "2026-11-19T13:00:00"));
+        assertThrows(ScanRejectedException.class,
+                () -> tracker.processScan(scan(ALI, "2026-11-19T12:59:30")));
+        assertEquals(ScanType.OUT, tracker.processScan(scan(ALI, "2026-11-19T13:00:06")).scanType());
+    }
+
+    @Test
+    void nextMealStartsEvenWhenPreviousExitWasMissed() {
+        tracker.processScan(scan(ALI, "2026-11-19T08:00:00"));
+        ScanResult result = tracker.processScan(scan(ALI, "2026-11-19T13:00:00"));
+        assertEquals(ScanType.IN, result.scanType());
+        assertEquals(MealType.LUNCH, result.mealType());
+    }
+
+    @Test
     void forgottenExitYesterdayDoesNotTurnTodaysFirstScanIntoAnExit() {
         tracker.processScan(scan(ALI, "2026-11-18T13:00:00"));   // IN, never scanned out
         ScanResult r = tracker.processScan(scan(ALI, "2026-11-19T13:00:00"));
