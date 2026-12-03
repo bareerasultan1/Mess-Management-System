@@ -160,6 +160,35 @@ public final class StudentLedger {
      * negative for a rebate or discount (student owes less, never below zero).
      * Unlike debitAmount this does not count as an extra meal.
      */
+    /**
+     * Credits the account like {@link #creditAmount} and returns the state needed to undo it.
+     */
+    public LedgerSnapshot creditReversibly(Money amount) {
+        balanceLock.lock();
+        try {
+            Money before = balance;
+            AccountStatus statusBefore = status;
+            creditAmount(amount);                       // the lock is reentrant
+            return new LedgerSnapshot(before.minus(balance), unbilledMealCount, statusBefore);
+        } finally {
+            balanceLock.unlock();
+        }
+    }
+
+    /**
+     * Undoes a credit that could not be saved. Only the removed amount is added back, so meals
+     * debited in the meantime are kept.
+     */
+    public void reverseCredit(LedgerSnapshot credit) {
+        balanceLock.lock();
+        try {
+            this.balance = this.balance.plus(credit.balance());
+            this.status = credit.status();
+        } finally {
+            balanceLock.unlock();
+        }
+    }
+
     public void adjustBalance(Money delta) {
         if (delta == null) {
             throw new IllegalArgumentException("Adjustment cannot be null for student " + studentId);

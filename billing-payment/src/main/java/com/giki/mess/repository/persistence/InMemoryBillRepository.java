@@ -10,11 +10,25 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Supplier;
 
 /** In-memory bill storage for tests (thread-safe map keyed by billId). */
 public class InMemoryBillRepository implements IBillRepository {
 
     private final ConcurrentMap<String, Bill> store = new ConcurrentHashMap<>();
+    private final ConcurrentMap<String, ReentrantLock> locks = new ConcurrentHashMap<>();
+
+    @Override
+    public <T> T withBillLock(String billId, Supplier<T> work) {
+        ReentrantLock lock = locks.computeIfAbsent(billId, k -> new ReentrantLock());
+        lock.lock();
+        try {
+            return work.get();
+        } finally {
+            lock.unlock();
+        }
+    }
 
     @Override
     public Bill save(Bill bill) {

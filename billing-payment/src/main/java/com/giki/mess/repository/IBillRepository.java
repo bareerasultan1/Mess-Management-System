@@ -3,6 +3,7 @@ package com.giki.mess.repository;
 import com.giki.mess.billing.model.Bill;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /**
  * BILLING REPOSITORY INTERFACE
@@ -30,6 +31,12 @@ public interface IBillRepository extends IRepository<Bill, String> {
      * @param year      Year (e.g. 2026)
      * @return {@code Optional<Bill>} — empty if no bill found for that period
      */
+    /**
+     * Runs {@code work} while no other thread can run work for, or save, the same bill.
+     * Lock order: take the bill lock before any ledger lock.
+     */
+    <T> T withBillLock(String billId, Supplier<T> work);
+
     Optional<Bill> findByStudentAndMonth(String studentId, int month, int year);
 
     /**

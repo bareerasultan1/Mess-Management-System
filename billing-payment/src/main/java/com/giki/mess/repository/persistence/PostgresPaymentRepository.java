@@ -7,6 +7,7 @@ import com.giki.mess.payment.model.PaymentTransaction;
 import com.giki.mess.payment.model.TransactionStatus;
 import com.giki.mess.repository.IPaymentRepository;
 import com.giki.mess.repository.PersistenceException;
+import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -51,20 +52,9 @@ public class PostgresPaymentRepository implements IPaymentRepository {
     public PaymentTransaction save(PaymentTransaction tx) {
         Object lock = writeLocks.computeIfAbsent(tx.getTransactionId(), k -> new Object());
         synchronized (lock) {
-            TransactionStatus status = tx.getStatus();
             try {
                 db.inTransaction(c -> {
-                    try (PreparedStatement ps = c.prepareStatement(UPSERT)) {
-                        ps.setString(1, tx.getTransactionId());
-                        ps.setString(2, tx.getStudentId());
-                        ps.setString(3, tx.getBillId());
-                        ps.setLong(4, tx.getAmount().paisa());
-                        ps.setString(5, tx.getChannel().name());
-                        ps.setString(6, tx.getIdempotencyKey());
-                        ps.setString(7, status.name());
-                        ps.setObject(8, tx.getCreatedAt());
-                        ps.executeUpdate();
-                    }
+                    write(c, tx);
                     return null;
                 });
             } catch (SQLException e) {
@@ -76,6 +66,21 @@ public class PostgresPaymentRepository implements IPaymentRepository {
             cache.put(tx.getTransactionId(), tx);
         }
         return tx;
+    }
+
+    /** Writes the transaction on an open database transaction. */
+    static void write(Connection c, PaymentTransaction tx) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(UPSERT)) {
+            ps.setString(1, tx.getTransactionId());
+            ps.setString(2, tx.getStudentId());
+            ps.setString(3, tx.getBillId());
+            ps.setLong(4, tx.getAmount().paisa());
+            ps.setString(5, tx.getChannel().name());
+            ps.setString(6, tx.getIdempotencyKey());
+            ps.setString(7, tx.getStatus().name());
+            ps.setObject(8, tx.getCreatedAt());
+            ps.executeUpdate();
+        }
     }
 
     private static boolean isIdempotencyViolation(SQLException e) {
