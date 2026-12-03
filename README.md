@@ -24,7 +24,7 @@ mvn clean verify
 ```
 `verify` compiles, runs all tests and **fails if line coverage drops below 60%**. Open
 `billing-payment/target/site/jacoco/index.html` for the coverage report. A GitHub Actions workflow
-(`.github/workflows/ci.yml`) runs the same command on every push and pull request.
+(`.github/workflows/campus-m2.yml`) runs the tests on every push and pull request.
 
 ### Run against PostgreSQL
 1. Install PostgreSQL 17 (installer includes **pgAdmin 4** and **psql**).
@@ -38,7 +38,7 @@ mvn clean verify
    $env:MESS_DB_PASSWORD = "choose-a-password"
    # optional: $env:MESS_DB_URL, $env:MESS_DB_USER (defaults: jdbc:postgresql://localhost:5432/mess_db, mess_user)
    ```
-4. Run the demo. It creates the tables (from `schema.sql`) and runs one student's month:
+4. Run the demo. It creates the tables (from `billing/schema.sql`) and runs one student's month:
    ```bash
    mvn -q compile exec:java
    ```
