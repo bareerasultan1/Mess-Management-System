@@ -66,43 +66,47 @@ public class BillingServiceImpl implements BillingService {
         StudentLedger ledger = findLedger(studentId);
         BillingCalculationStrategy strategy = strategyFor(ledger);
 
-        // A bill that already received a payment must never be recalculated or overwritten.
-        Optional<Bill> existing = bills.findByStudentAndMonth(studentId, month, year);
-        if (existing.isPresent() && hasReceivedPayment(existing.get())) {
-            return existing.get();
-        }
-
         String billId = "BILL-" + studentId + "-" + year + "-" + month;
-        List<BillItem> items = new ArrayList<>();
-        Set<LocalDate> daysWithMeals = new HashSet<>();
-        Money base = Money.ZERO;
-        for (MealRecord meal : attendance.mealsFor(studentId, month, year)) {
-            daysWithMeals.add(meal.scanTime().toLocalDate());
-            Money rate = strategy.rateFor(meal.mealType());
-            items.add(new BillItem(meal.eventId(), billId, studentId,
-                meal.scanTime(), meal.mealType(), rate));
-            base = base.plus(rate);
-        }
-        if (items.isEmpty()) {
-            base = tariff.administrativeCharge();   // minimal charge when no meals were eaten
-        }
+        // The bill lock is also taken by settlement, so a payment can never arrive between the
+        // check below and the save, and then be overwritten (inspection defect DEF-07).
+        return bills.withBillLock(billId, () -> {
+            // A bill that already received a payment must never be recalculated or overwritten.
+            Optional<Bill> existing = bills.findByStudentAndMonth(studentId, month, year);
+            if (existing.isPresent() && hasReceivedPayment(existing.get())) {
+                return existing.get();
+            }
 
-        Money rebate = calculateRebate(
-            attendance.registeredAbsences(studentId, month, year), daysWithMeals, month, year, strategy);
-        Money mealCostAfterRebate = base.minus(rebate).floorAtZero();
-        Money discount = strategy.discountOn(mealCostAfterRebate);
+            List<BillItem> items = new ArrayList<>();
+            Set<LocalDate> daysWithMeals = new HashSet<>();
+            Money base = Money.ZERO;
+            for (MealRecord meal : attendance.mealsFor(studentId, month, year)) {
+                daysWithMeals.add(meal.scanTime().toLocalDate());
+                Money rate = strategy.rateFor(meal.mealType());
+                items.add(new BillItem(meal.eventId(), billId, studentId,
+                    meal.scanTime(), meal.mealType(), rate));
+                base = base.plus(rate);
+            }
+            if (items.isEmpty()) {
+                base = tariff.administrativeCharge();   // minimal charge when no meals were eaten
+            }
 
-        LocalDate dueDate = LocalDate.of(year, month, 1).plusMonths(1)
-            .withDayOfMonth(tariff.dueDayOfNextMonth());
-        Money fine = Money.ZERO;
-        if (asOfDate.isAfter(dueDate)) {
-            fine = mealCostAfterRebate.minus(discount).percent(tariff.lateFinePercent());
-        }
+            Money rebate = calculateRebate(
+                attendance.registeredAbsences(studentId, month, year), daysWithMeals, month, year, strategy);
+            Money mealCostAfterRebate = base.minus(rebate).floorAtZero();
+            Money discount = strategy.discountOn(mealCostAfterRebate);
 
-        Bill bill = new Bill(billId, studentId, month, year, dueDate,
-            base, rebate, fine, discount, items);
-        applyBillToLedger(ledger, bill, existing);
-        return bills.save(bill);
+            LocalDate dueDate = LocalDate.of(year, month, 1).plusMonths(1)
+                .withDayOfMonth(tariff.dueDayOfNextMonth());
+            Money fine = Money.ZERO;
+            if (asOfDate.isAfter(dueDate)) {
+                fine = mealCostAfterRebate.minus(discount).percent(tariff.lateFinePercent());
+            }
+
+            Bill bill = new Bill(billId, studentId, month, year, dueDate,
+                base, rebate, fine, discount, items);
+            applyBillToLedger(ledger, bill, existing);
+            return bills.save(bill);
+        });
     }
 
     private static void requireValidBillRequest(String studentId, int month, LocalDate asOfDate) {
