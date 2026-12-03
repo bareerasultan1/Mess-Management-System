@@ -69,7 +69,7 @@ class PostgresPersistenceTest {
             List<String> found = new ArrayList<>();
             try (var st = c.createStatement();
                  ResultSet rs = st.executeQuery(
-                     "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY 1")) {
+                     "SELECT table_name FROM information_schema.tables WHERE table_schema = current_schema() ORDER BY 1")) {
                 while (rs.next()) {
                     found.add(rs.getString(1));
                 }

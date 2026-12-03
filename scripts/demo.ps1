@@ -73,14 +73,20 @@ alter role campus set log_error_verbosity='terse';
 '@ | & "$PgBin/psql.exe" @pgArgs
     Check-Exit 'Prepare scoped demo role and database'
     Remove-Item Env:PGPASSWORD
-    & $mvn -B -f digital-mess/pom.xml -DskipTests install
-    Check-Exit 'Install attendance module'
-    & $mvn -B -f billing-payment/pom.xml '-Djacoco.skip=true' '-Dspotbugs.skip=true' -DskipTests install
-    Check-Exit 'Install billing module'
     if ($Action -eq 'Verify') {
+        & $mvn -B -f digital-mess/pom.xml clean install
+        Check-Exit 'Verify attendance module'
+        & $mvn -B -f billing-payment/pom.xml clean install
+        Check-Exit 'Verify billing module'
         & $mvn -B clean verify pmd:pmd
         Check-Exit 'Build, PostgreSQL tests, coverage and PMD'
+        & python scripts/core-coverage.py
+        Check-Exit 'Check combined Java line coverage'
     } else {
+        & $mvn -B -f digital-mess/pom.xml -DskipTests install
+        Check-Exit 'Install attendance module'
+        & $mvn -B -f billing-payment/pom.xml '-Djacoco.skip=true' '-Dspotbugs.skip=true' -DskipTests install
+        Check-Exit 'Install billing module'
         $env:SPRING_PROFILES_ACTIVE='demo,integrated'
         $env:MESS_BIND='127.0.0.1'
         if (!$env:MESS_DEMO_PASSWORD) {

@@ -11,7 +11,6 @@ import com.mess.repository.jdbc.JdbcScanLogRepository;
 import com.mess.repository.jdbc.JdbcUserRepository;
 import com.mess.service.AttendanceTracker;
 import com.mess.service.AuthService;
-import com.mess.service.MealSchedule;
 import com.mess.service.PasswordHasher;
 import com.mess.service.ScanResult;
 import java.security.Principal;
@@ -67,9 +66,10 @@ class IntegratedAccounts {
         return new AttendanceSubject();
     }
 
-    @Bean AttendanceTracker sharedAttendance(DataSource source, AttendanceSubject subject, Clock clock) {
+    @Bean AttendanceTracker sharedAttendance(DataSource source, AttendanceSubject subject, Clock clock, MealWindows windows) {
         return new AttendanceTracker(new JdbcUserRepository(source::getConnection),
-                new JdbcScanLogRepository(source::getConnection), MealSchedule.defaults(), subject, clock.getZone());
+                new JdbcScanLogRepository(source::getConnection), windows::mealAt, subject, clock.getZone(),
+                AttendanceTracker.DEFAULT_DEBOUNCE);
     }
 
     @Bean @Profile("demo")

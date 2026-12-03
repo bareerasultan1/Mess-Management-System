@@ -27,14 +27,13 @@
 
         <!-- Library versions pinned here so upgrading is easy -->
         <junit.version>5.10.2</junit.version>
-        <mockito.version>5.11.0</mockito.version>
         <assertj.version>3.25.3</assertj.version>
         <slf4j.version>2.0.13</slf4j.version>
         <logback.version>1.5.6</logback.version>
         <postgresql.version>42.7.3</postgresql.version>
         <hikari.version>5.1.0</hikari.version>
         <embedded.postgres.version>2.0.7</embedded.postgres.version>
-        <jacoco.version>0.8.12</jacoco.version>
+        <jacoco.version>0.8.14</jacoco.version>
         <checkstyle.version>3.3.1</checkstyle.version>
     </properties>
 
@@ -52,21 +51,6 @@
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
             <version>${junit.version}</version>
-            <scope>test</scope>
-        </dependency>
-
-        <!-- Mockito: Creates fake ("mock") versions of interfaces for testing.
-             E.g. instead of a real database, tests use a fake ILedgerRepository. -->
-        <dependency>
-            <groupId>org.mockito</groupId>
-            <artifactId>mockito-core</artifactId>
-            <version>${mockito.version}</version>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.mockito</groupId>
-            <artifactId>mockito-junit-jupiter</artifactId>
-            <version>${mockito.version}</version>
             <scope>test</scope>
         </dependency>
 

@@ -110,6 +110,42 @@ async function billsList() {
   });
   byId('billList').replaceChildren(...(entries.length?entries:[el('p','No bills issued.')]));
 }
+async function inventoryList() {
+  const snapshot=await api('staff/inventory');
+  const rows=snapshot.ingredients.map(item=>{
+    const entry=el('article');
+    entry.append(el('strong',item.name+(item.low?' · Low stock':'')),
+      el('p',item.stockGrams+' / '+item.capacityGrams+' g in stock · Daily forecast '+item.forecastGrams+' g'));
+    const update=el('form'), stock=el('input');
+    stock.type='number';stock.min='0';stock.max=String(item.capacityGrams);stock.required=true;
+    stock.value=String(item.stockGrams);
+    update.append(field('Counted stock (g)',stock),el('button','Save count'));
+    update.addEventListener('submit',action('Stock count saved.',async()=>{
+      await api('staff/inventory/'+item.id+'/stock','PUT',{stockGrams:stock.valueAsNumber});await inventoryList();
+    }));
+    entry.append(update);return entry;
+  });
+  const counts=snapshot.today.map(meal=>meal.mealType+' '+meal.entries).join(' · ');
+  rows.unshift(el('p',counts?'Today’s entries · '+counts:'No meal entries recorded today.'));
+  byId('inventoryList').replaceChildren(...(rows.length?rows:[el('p','No ingredients tracked.')]));
+  const alerts=snapshot.alerts.map(alert=>el('p',alert.name+' · '+alert.stockGrams+' g remaining · '+new Date(alert.occurredAt).toLocaleString()));
+  byId('inventoryAlerts').replaceChildren(...(alerts.length?alerts:[el('p','No low-stock alerts.')]));
+}
+async function mealWindows() {
+  const windows=await api('admin/meal-windows');
+  const editor=byId('mealWindows');
+  const fields=windows.map(window=>{
+    const start=el('input'), end=el('input');
+    for(const [input,value] of [[start,window.startsAt],[end,window.endsAt]]) {
+      input.type='time';input.step='1';input.required=true;input.value=value;
+    }
+    editor.append(field(window.mealType+' start',start),field(window.mealType+' end',end));
+    return {mealType:window.mealType,start,end};
+  });
+  editor.append(el('button','Save meal windows'));
+  editor.onsubmit=action('Meal scan windows saved.',()=>api('admin/meal-windows','PUT',
+    fields.map(({mealType,start,end})=>({mealType,startsAt:start.value,endsAt:end.value}))));
+}
 async function integrationPanels() {
   byId('scanPanel').hidden=!staff;byId('issuePanel').hidden=!staff;
   byId('attendancePanel').hidden=!student;byId('billsPanel').hidden=!student;
@@ -123,6 +159,15 @@ async function integrationPanels() {
   });
   byId('refreshAttendance').onclick=action('Attendance refreshed.',attendanceList);
   byId('refreshBills').onclick=action('Bills refreshed.',billsList);
+  byId('inventoryPanel').hidden=!staff;
+  form('addIngredient','Ingredient added.',async(v,f)=>{
+    const item=Object.fromEntries(Object.entries(v).map(([key,value])=>[key,key==='name'?value:Number(value)]));
+    await api('staff/inventory','POST',item); f.reset(); await inventoryList();
+  });
+  byId('refreshInventory').onclick=action('Inventory refreshed.',inventoryList);
+  if(staff) await inventoryList();
+  byId('mealWindowsPanel').hidden=!admin;
+  if(admin) await mealWindows();
   if(student) await Promise.all([attendanceList(),billsList()]);
 }
 async function start() {
