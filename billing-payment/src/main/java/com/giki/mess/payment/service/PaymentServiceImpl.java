@@ -175,6 +175,20 @@ public class PaymentServiceImpl implements PaymentService {
             TransactionStatus.RECONCILED);
     }
 
+    /**
+     * A SUCCESS for a transaction already marked FAILED may mean the student was charged. It is not
+     * credited automatically and not acknowledged as a duplicate: someone has to check it with the
+     * gateway (inspection defect DEF-06).
+     */
+    private static void rejectLateSuccess(PaymentTransaction tx, PaymentCallback callback) {
+        if (tx.getStatus() == TransactionStatus.FAILED && callback.status() == CallbackStatus.SUCCESS) {
+            LOG.error("Reconciliation needed, SUCCESS after FAILED: tx={} reference={}",
+                tx.getTransactionId(), callback.gatewayReference());
+            throw new PaymentException("RECONCILIATION_REQUIRED",
+                "This payment was recorded as failed. It has been flagged to be checked with the provider.");
+        }
+    }
+
     private static void requireValidInitiation(String studentId, String billId, Money amount,
                                                String idempotencyKey) {
         if (studentId == null || studentId.isBlank() || billId == null || billId.isBlank()
@@ -221,6 +235,8 @@ public class PaymentServiceImpl implements PaymentService {
             .orElseThrow(() -> new InvalidCallbackException("Unknown transaction"));
         requireMatchesOriginalRequest(tx, callback);
         factory.getProcessor(tx.getChannel()).reconcile(callback); // signature + freshness
+
+        rejectLateSuccess(tx, callback);
 
         // Atomic gate: of all concurrent copies of this callback exactly one gets past here.
         TransactionRecord claim = new TransactionRecord(tx.getTransactionId(), Instant.now());
