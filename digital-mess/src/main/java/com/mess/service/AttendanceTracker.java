@@ -94,6 +94,9 @@ public class AttendanceTracker {
         Optional<ScanLog> last = scanLogs.findLastScan(user.getId());
         LocalDate today = event.scannedAt().atZone(zone).toLocalDate();
 
+        if (last.isPresent() && event.scannedAt().isBefore(last.get().scannedAt())) {
+            throw new ScanRejectedException(Reason.OUT_OF_ORDER_SCAN, "Scan arrived before the last recorded scan");
+        }
         if (last.isPresent() && isDoubleScan(last.get().scannedAt(), event.scannedAt())) {
             throw new ScanRejectedException(Reason.DUPLICATE_SCAN, "Duplicate scan, please wait a moment");
         }
