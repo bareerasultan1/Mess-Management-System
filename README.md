@@ -6,7 +6,7 @@ The GIKI mess portal covers student sign-in, Mess In/Out, billing, ingredient in
 ## Team Members & Responsibilities:
 * **Bareera Sultan (2023158)** owns login and Mess In/Out.
 * **Mahvash Imran (2023294)** owns billing and payments.
-* **Zouhair Azam Khan (2023785)** owns inventory, menu, feedback, and alerts.
+* **Zouhair Azam Khan (2023789)** owns inventory, menu, feedback, and alerts.
 
 ---
 

@@ -2,7 +2,7 @@
 
 SE423 · Week 13 · GIKI
 
-Bareera Sultan (2023158), Mahvash Imran (2023294), and Zouhair Azam Khan (2023785)
+Bareera Sultan (2023158), Mahvash Imran (2023294), and Zouhair Azam Khan (2023789)
 
 Supervisor Dr. Mian Razaq
 
