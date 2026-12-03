@@ -1,0 +1,261 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!-- ============================================================
+         PROJECT IDENTITY
+         This is Mahvash Imran's Billing & Payment module of the
+         Digital Mess Management System — GIKI SE423 / SE431.
+         ============================================================ -->
+    <groupId>com.giki.mess</groupId>
+    <artifactId>mess-management-system</artifactId>
+    <version>0.2.0-SNAPSHOT</version>
+    <name>Digital Mess Management System</name>
+    <description>Billing and Payment module for GIKI Mess Management System — Mahvash Imran (2023294)</description>
+
+    <!-- ============================================================
+         JAVA VERSION
+         We use Java 22 (what is installed on your machine).
+         ============================================================ -->
+    <properties>
+        <java.version>22</java.version>
+        <maven.compiler.source>22</maven.compiler.source>
+        <maven.compiler.target>22</maven.compiler.target>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+
+        <!-- Library versions pinned here so upgrading is easy -->
+        <junit.version>5.10.2</junit.version>
+        <mockito.version>5.11.0</mockito.version>
+        <assertj.version>3.25.3</assertj.version>
+        <slf4j.version>2.0.13</slf4j.version>
+        <logback.version>1.5.6</logback.version>
+        <postgresql.version>42.7.3</postgresql.version>
+        <hikari.version>5.1.0</hikari.version>
+        <embedded.postgres.version>2.0.7</embedded.postgres.version>
+        <jacoco.version>0.8.12</jacoco.version>
+        <checkstyle.version>3.3.1</checkstyle.version>
+    </properties>
+
+    <!-- ============================================================
+         DEPENDENCIES
+         Maven downloads these automatically from the internet the
+         first time you run `mvn test`.  No manual JAR downloads!
+         ============================================================ -->
+    <dependencies>
+
+        <!-- ── TESTING ──────────────────────────────────────────── -->
+
+        <!-- JUnit 5: The testing framework. Lets you write @Test methods. -->
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>${junit.version}</version>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- Mockito: Creates fake ("mock") versions of interfaces for testing.
+             E.g. instead of a real database, tests use a fake ILedgerRepository. -->
+        <dependency>
+            <groupId>org.mockito</groupId>
+            <artifactId>mockito-core</artifactId>
+            <version>${mockito.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.mockito</groupId>
+            <artifactId>mockito-junit-jupiter</artifactId>
+            <version>${mockito.version}</version>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- AssertJ: Makes test assertions readable. E.g. assertThat(bill.getNetPayable()).isEqualTo(3500) -->
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <version>${assertj.version}</version>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- ── LOGGING ───────────────────────────────────────────── -->
+
+        <!-- SLF4J: A logging API. Your code calls log.info("message").
+             The actual log output is handled by Logback below. -->
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-api</artifactId>
+            <version>${slf4j.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ch.qos.logback</groupId>
+            <artifactId>logback-classic</artifactId>
+            <version>${logback.version}</version>
+        </dependency>
+
+        <!-- ── DATABASE ──────────────────────────────────────────── -->
+
+        <!-- PostgreSQL JDBC driver: lets Java talk to the PostgreSQL server. -->
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <version>${postgresql.version}</version>
+        </dependency>
+
+        <!-- HikariCP: connection pool. Opening a PostgreSQL connection is slow, so the
+             application keeps a few open and lends them out. -->
+        <dependency>
+            <groupId>com.zaxxer</groupId>
+            <artifactId>HikariCP</artifactId>
+            <version>${hikari.version}</version>
+        </dependency>
+
+        <!-- Embedded PostgreSQL (TESTS ONLY): starts a real PostgreSQL inside the test run so
+             `mvn verify` works on any machine (and in CI) without installing or configuring a
+             database server. The application itself always talks to a normal PostgreSQL server. -->
+        <dependency>
+            <groupId>io.zonky.test</groupId>
+            <artifactId>embedded-postgres</artifactId>
+            <version>${embedded.postgres.version}</version>
+            <scope>test</scope>
+        </dependency>
+
+    </dependencies>
+
+    <!-- ============================================================
+         BUILD PLUGINS
+         These are tools Maven runs during your build process.
+         ============================================================ -->
+    <build>
+        <plugins>
+
+            <!-- ── Compiler Plugin ─────────────────────────────────
+                 Tells Maven to compile Java code using Java 22. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.13.0</version>
+                <configuration>
+                    <source>${java.version}</source>
+                    <target>${java.version}</target>
+                </configuration>
+            </plugin>
+
+            <!-- ── Surefire Plugin ─────────────────────────────────
+                 Runs your @Test methods when you type `mvn test`.
+                 The version here is important — must be >=3.x for JUnit 5. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.2.5</version>
+            </plugin>
+
+            <!-- ── JaCoCo Plugin ───────────────────────────────────
+                 Measures how much of your code is covered by tests.
+                 After `mvn verify`, open target/site/jacoco/index.html
+                 in a browser to see the coloured coverage report. -->
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>${jacoco.version}</version>
+                <configuration>
+                    <excludes>
+                        <!-- demo entry point that needs a real database server; not business logic -->
+                        <exclude>**/DemoRunner.class</exclude>
+                    </excludes>
+                </configuration>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                    </execution>
+                    <!-- QUALITY GATE: `mvn verify` FAILS if line coverage drops below 60%
+                         (course minimum; the project currently measures about 90%). -->
+                    <execution>
+                        <id>coverage-gate</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <rule>
+                                    <element>BUNDLE</element>
+                                    <limits>
+                                        <limit>
+                                            <counter>LINE</counter>
+                                            <value>COVEREDRATIO</value>
+                                            <minimum>0.60</minimum>
+                                        </limit>
+                                    </limits>
+                                </rule>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!-- ── Checkstyle Plugin ───────────────────────────────
+                 Checks that your code follows style rules (SE431 SQA).
+                 Run manually: `mvn checkstyle:check`
+                 Reports go to: target/checkstyle-result.xml -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-checkstyle-plugin</artifactId>
+                <version>${checkstyle.version}</version>
+                <configuration>
+                    <configLocation>config/checkstyle.xml</configLocation>
+                    <failsOnError>false</failsOnError>
+                    <consoleOutput>true</consoleOutput>
+                </configuration>
+            </plugin>
+
+            <!-- ── SpotBugs Plugin ─────────────────────────────────
+                 Finds likely bugs in the compiled code (SE431 static analysis).
+                 Run: `mvn compile spotbugs:check`   Report: target/spotbugsXml.xml -->
+            <plugin>
+                <groupId>com.github.spotbugs</groupId>
+                <artifactId>spotbugs-maven-plugin</artifactId>
+                <version>4.8.6.2</version>
+                <configuration>
+                    <effort>Max</effort>
+                    <threshold>Medium</threshold>
+                    <excludeFilterFile>config/spotbugs-exclude.xml</excludeFilterFile>
+                </configuration>
+                <executions>
+                    <!-- QUALITY GATE: `mvn verify` FAILS on any SpotBugs finding that is not a
+                         documented, justified exclusion in config/spotbugs-exclude.xml. -->
+                    <execution>
+                        <id>spotbugs-gate</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!-- ── Exec Plugin ─────────────────────────────────────
+                 Lets you run the demo against your PostgreSQL server:
+                 `mvn -q compile exec:java` -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>3.2.0</version>
+                <configuration>
+                    <mainClass>com.giki.mess.DemoRunner</mainClass>
+                </configuration>
+            </plugin>
+
+        </plugins>
+    </build>
+
+</project>
