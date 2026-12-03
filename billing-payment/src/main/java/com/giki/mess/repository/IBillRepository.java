@@ -22,6 +22,12 @@ import java.util.function.Supplier;
 public interface IBillRepository extends IRepository<Bill, String> {
 
     /**
+     * Runs {@code work} while no other thread can run work for, or save, the same bill.
+     * Lock order: take the bill lock before any ledger lock.
+     */
+    <T> T withBillLock(String billId, Supplier<T> work);
+
+    /**
      * Finds the bill for a specific student in a specific month and year.
      * Used by BillingService to check if a bill was already generated
      * (prevents generating duplicate bills for the same period).
@@ -31,12 +37,6 @@ public interface IBillRepository extends IRepository<Bill, String> {
      * @param year      Year (e.g. 2026)
      * @return {@code Optional<Bill>} — empty if no bill found for that period
      */
-    /**
-     * Runs {@code work} while no other thread can run work for, or save, the same bill.
-     * Lock order: take the bill lock before any ledger lock.
-     */
-    <T> T withBillLock(String billId, Supplier<T> work);
-
     Optional<Bill> findByStudentAndMonth(String studentId, int month, int year);
 
     /**

@@ -23,6 +23,7 @@ public interface ILedgerRepository extends IRepository<StudentLedger, String> {
      * @return {@code Optional<StudentLedger>} — empty if student has no ledger account yet
      */
     Optional<StudentLedger> findByStudentId(String studentId);
+
     /**
      * Runs {@code work} while no other thread can save the same ledger. Stores that keep nothing
      * outside memory have nothing to protect and simply run it.

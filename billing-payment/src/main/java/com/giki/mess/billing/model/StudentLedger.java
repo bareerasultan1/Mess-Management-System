@@ -131,14 +131,6 @@ public final class StudentLedger {
     }
 
     /**
-     * Reduces the student's outstanding balance (they paid some money).
-     * Called when a payment is reconciled.
-     *
-     * <p>Thread-safe: uses ReentrantLock.
-     *
-     * @param amount PKR amount to credit (must be positive)
-     */
-    /**
      * Undoes a meal debit that could not be saved.
      */
     public void reverseDebit(Money amount) {
@@ -151,6 +143,14 @@ public final class StudentLedger {
         }
     }
 
+    /**
+     * Reduces the student's outstanding balance (they paid some money).
+     * Called when a payment is reconciled.
+     *
+     * <p>Thread-safe: uses ReentrantLock.
+     *
+     * @param amount PKR amount to credit (must be positive)
+     */
     public void creditAmount(Money amount) {
         if (amount == null || !amount.isPositive()) {
             throw new IllegalArgumentException(
@@ -168,11 +168,6 @@ public final class StudentLedger {
         }
     }
 
-    /**
-     * Applies a signed bill adjustment: positive for a fine or fee (student owes more),
-     * negative for a rebate or discount (student owes less, never below zero).
-     * Unlike debitAmount this does not count as an extra meal.
-     */
     /**
      * Credits the account like {@link #creditAmount} and returns the state needed to undo it.
      */
@@ -202,6 +197,11 @@ public final class StudentLedger {
         }
     }
 
+    /**
+     * Applies a signed bill adjustment: positive for a fine or fee (student owes more),
+     * negative for a rebate or discount (student owes less, never below zero).
+     * Unlike debitAmount this does not count as an extra meal.
+     */
     public void adjustBalance(Money delta) {
         if (delta == null) {
             throw new IllegalArgumentException("Adjustment cannot be null for student " + studentId);
