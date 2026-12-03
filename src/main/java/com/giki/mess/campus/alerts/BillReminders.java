@@ -1,6 +1,7 @@
 package com.giki.mess.campus.alerts;
 
 import java.sql.Timestamp;
+import java.nio.charset.StandardCharsets;
 import java.time.*;
 import java.util.*;
 import com.giki.mess.campus.contract.*;
@@ -18,6 +19,19 @@ public class BillReminders {
     public BillReminders(JdbcClient db, Clock clock, EventPublisher events) {
         this.db=db; this.clock=clock; this.events=events;
     }
+    @Transactional
+    public void publishIssuedBill(String billId, String username, LocalDate due, boolean paid) {
+        db.sql("insert into campus_student(id) values (?) on conflict do nothing").param(username).update();
+        db.sql("insert into campus_bill_issue(bill_id,occurred_at) values (?,?) on conflict do nothing")
+                .params(billId, OffsetDateTime.now(clock)).update();
+        Instant issuedAt = db.sql("select occurred_at from campus_bill_issue where bill_id=?")
+                .param(billId).query(OffsetDateTime.class).single().toInstant();
+        UUID eventId = UUID.nameUUIDFromBytes(("issued:" + billId).getBytes(StandardCharsets.UTF_8));
+        issued(new AlertEvent(eventId, issuedAt, AlertEvent.Kind.BILL, username,
+                "Your mess bill is available."), billId, due);
+        if (paid) settled(billId);
+    }
+
     @Transactional
     public void issued(AlertEvent issued, String billId, LocalDate due) {
         if (issued.kind()!=AlertEvent.Kind.BILL || due == null) throw new IllegalArgumentException("Expected an issued bill and due date.");

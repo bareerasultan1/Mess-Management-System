@@ -94,12 +94,7 @@ public class AttendanceTracker {
         Optional<ScanLog> last = scanLogs.findLastScan(user.getId());
         LocalDate today = event.scannedAt().atZone(zone).toLocalDate();
 
-        if (last.isPresent() && event.scannedAt().isBefore(last.get().scannedAt())) {
-            throw new ScanRejectedException(Reason.OUT_OF_ORDER_SCAN, "Scan arrived before the last recorded scan");
-        }
-        if (last.isPresent() && isDoubleScan(last.get().scannedAt(), event.scannedAt())) {
-            throw new ScanRejectedException(Reason.DUPLICATE_SCAN, "Duplicate scan, please wait a moment");
-        }
+        last.ifPresent(scan -> validateScanTime(scan.scannedAt(), event.scannedAt()));
 
         ScanType type;
         MealType meal;
@@ -128,7 +123,13 @@ public class AttendanceTracker {
         }
     }
 
-    private boolean isDoubleScan(Instant previous, Instant current) {
-        return Duration.between(previous, current).abs().compareTo(debounce) < 0;
+    private void validateScanTime(Instant previous, Instant current) {
+        Duration interval = Duration.between(previous, current);
+        if (interval.isNegative()) {
+            throw new ScanRejectedException(Reason.OUT_OF_ORDER_SCAN, "Scan arrived before the last recorded scan");
+        }
+        if (interval.compareTo(debounce) < 0) {
+            throw new ScanRejectedException(Reason.DUPLICATE_SCAN, "Duplicate scan, please wait a moment");
+        }
     }
 }

@@ -2,11 +2,13 @@ package com.giki.mess.payment.factory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
-import static org.mockito.Mockito.mock;
-
 import com.giki.mess.payment.exception.UnsupportedPaymentChannelException;
+import com.giki.mess.payment.gateway.BankTransferProcessor;
+import com.giki.mess.payment.gateway.EasyPaisaProcessor;
 import com.giki.mess.payment.gateway.IPaymentProcessor;
+import com.giki.mess.payment.gateway.JazzCashProcessor;
 import com.giki.mess.payment.model.PaymentChannel;
+import java.time.Clock;
 import java.util.EnumMap;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,9 +19,11 @@ import org.junit.jupiter.api.Test;
 @DisplayName("PaymentProcessorFactory")
 class PaymentProcessorFactoryTest {
 
-    IPaymentProcessor jazz = mock(IPaymentProcessor.class);
-    IPaymentProcessor easy = mock(IPaymentProcessor.class);
-    IPaymentProcessor bank = mock(IPaymentProcessor.class);
+    private static final String TEST_KEY = "factory-fixture";
+    private final Clock clock = Clock.systemUTC();
+    private final IPaymentProcessor jazz = new JazzCashProcessor(TEST_KEY, clock);
+    private final IPaymentProcessor easy = new EasyPaisaProcessor(TEST_KEY, clock);
+    private final IPaymentProcessor bank = new BankTransferProcessor(TEST_KEY, clock);
     PaymentProcessorFactory factory;
 
     @BeforeEach
@@ -60,7 +64,7 @@ class PaymentProcessorFactoryTest {
     @Test
     @DisplayName("a new gateway can be added just by registering it (Open/Closed)")
     void newGateway_canBeRegistered() {
-        IPaymentProcessor extra = mock(IPaymentProcessor.class);
+        IPaymentProcessor extra = new JazzCashProcessor(TEST_KEY, clock);
         PaymentProcessorFactory custom = new PaymentProcessorFactory(
             Map.of(PaymentChannel.JAZZCASH, extra));
 

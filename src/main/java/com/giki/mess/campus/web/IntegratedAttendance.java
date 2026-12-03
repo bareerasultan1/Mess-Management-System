@@ -34,6 +34,8 @@ import org.springframework.web.bind.annotation.*;
 @Configuration(proxyBeanMethods = false)
 @Profile("integrated")
 class IntegratedAccounts {
+    private record DemoAccount(String username, String name, Role role, String credential) {}
+
     @Bean AuthService attendanceAccounts(DataSource source) {
         return new AuthService(new JdbcUserRepository(source::getConnection), new PasswordHasher());
     }
@@ -75,17 +77,15 @@ class IntegratedAccounts {
             @Value("${MESS_DEMO_PASSWORD}") String password) {
         return args -> {
             var users = new JdbcUserRepository(source::getConnection);
-            if (users.findByUsername("student").isEmpty()) {
-                accounts.register("student", "Demo Student", password, Role.STUDENT, "RFID:04A3B2C1");
-            }
-            if (users.findByUsername("student2").isEmpty()) {
-                accounts.register("student2", "Demo Student Two", password, Role.STUDENT, "BIO:1023");
-            }
-            if (users.findByUsername("staff").isEmpty()) {
-                accounts.register("staff", "Demo Staff", password, Role.STAFF, null);
-            }
-            if (users.findByUsername("admin").isEmpty()) {
-                accounts.register("admin", "Demo Administrator", password, Role.ADMIN, null);
+            var demoAccounts = List.of(
+                    new DemoAccount("student", "Demo Student", Role.STUDENT, "RFID:04A3B2C1"),
+                    new DemoAccount("student2", "Demo Student Two", Role.STUDENT, "BIO:1023"),
+                    new DemoAccount("staff", "Demo Staff", Role.STAFF, null),
+                    new DemoAccount("admin", "Demo Administrator", Role.ADMIN, null));
+            for (DemoAccount account : demoAccounts) {
+                if (users.findByUsername(account.username()).isEmpty()) {
+                    accounts.register(account.username(), account.name(), password, account.role(), account.credential());
+                }
             }
             db.sql("""
                     insert into campus_billing_student(user_id,registration_number)

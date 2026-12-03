@@ -10,13 +10,11 @@ import com.giki.mess.billing.model.StudentLedger;
 import com.giki.mess.billing.service.AttendanceDataSource;
 import com.giki.mess.billing.service.MealRecord;
 import com.giki.mess.campus.alerts.BillReminders;
-import com.giki.mess.campus.contract.AlertEvent;
 import com.giki.mess.payment.model.CallbackStatus;
 import com.giki.mess.payment.model.PaymentCallback;
 import com.giki.mess.payment.model.PaymentChannel;
 import com.giki.mess.repository.DatabaseConfig;
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
 import java.security.Principal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -100,15 +98,8 @@ class IntegratedBilling {
                 .orElseGet(() -> billing.ledgers().save(new StudentLedger(id, StudentCategory.REGULAR)));
         Bill bill = result(billing.api().generateMonthlyBill(id, request.period().getMonthValue(),
                 request.period().getYear(), LocalDate.now(clock)));
-        db.sql("insert into campus_student(id) values (?) on conflict do nothing").param(request.username()).update();
-        db.sql("insert into campus_bill_issue(bill_id,occurred_at) values (?,?) on conflict do nothing")
-                .params(bill.getBillId(), OffsetDateTime.now(clock)).update();
-        var issuedAt = db.sql("select occurred_at from campus_bill_issue where bill_id=?")
-                .param(bill.getBillId()).query(OffsetDateTime.class).single().toInstant();
-        UUID eventId = UUID.nameUUIDFromBytes(("issued:" + bill.getBillId()).getBytes(StandardCharsets.UTF_8));
-        reminders.issued(new AlertEvent(eventId, issuedAt, AlertEvent.Kind.BILL,
-                request.username(), "Your mess bill is available."), bill.getBillId(), bill.getDueDate());
-        if (bill.getPaymentStatus() == PaymentStatus.PAID) reminders.settled(bill.getBillId());
+        reminders.publishIssuedBill(bill.getBillId(), request.username(), bill.getDueDate(),
+                bill.getPaymentStatus() == PaymentStatus.PAID);
         return view(bill);
     }
 
