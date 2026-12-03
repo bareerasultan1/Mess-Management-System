@@ -158,14 +158,17 @@ public class BillingServiceImpl implements BillingService {
      * bill is applied, so recalculating never counts a rebate or fine twice.
      */
     private void applyBillToLedger(StudentLedger ledger, Bill bill, Optional<Bill> previous) {
-        Money previousAdjustment = previous.map(BillingServiceImpl::adjustmentOf).orElse(Money.ZERO);
+        Money previousAdjustment = previous.map(this::adjustmentOf).orElse(Money.ZERO);
         ledger.adjustBalance(adjustmentOf(bill).minus(previousAdjustment));
         ledger.suspendIfOverdue();            // business rule: owing more than 10,000 PKR blocks mess access
         ledgers.save(ledger);
     }
 
     /** What the bill adds to (or removes from) the per-meal debits already on the ledger. */
-    private static Money adjustmentOf(Bill bill) {
+    private Money adjustmentOf(Bill bill) {
+        if (!attendance.postsMealChargesBeforeBilling()) {
+            return bill.getNetPayable();
+        }
         Money scanned = Money.ZERO;
         for (BillItem item : bill.getItems()) {
             scanned = scanned.plus(item.getRateApplied());

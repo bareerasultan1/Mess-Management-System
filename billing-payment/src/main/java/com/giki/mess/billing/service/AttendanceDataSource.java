@@ -13,6 +13,11 @@ import java.util.Set;
  */
 public interface AttendanceDataSource {
 
+    /** Whether accepted meal scans debit the ledger before the monthly bill is generated. */
+    default boolean postsMealChargesBeforeBilling() {
+        return true;
+    }
+
     /** Accepted meal scans of one student in one month. */
     List<MealRecord> mealsFor(String studentId, int month, int year);
 
