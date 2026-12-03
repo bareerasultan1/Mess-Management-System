@@ -28,13 +28,12 @@ import java.util.concurrent.locks.ReentrantLock;
  * Rules
  *  1. The credential must belong to an active student.
  *  2. A second scan within the debounce time (default 5 s) is a double scan and is rejected.
- *  3. If the student's last scan today was IN, this scan is OUT (same meal as the IN).
+ *  3. An open visit today can end with an OUT until another meal window starts.
  *  4. Otherwise it is an IN, allowed only inside a meal window, and only once per meal per day.
  *
  * Thread safety: "read last scan, decide, save" must be atomic per student, so
- * each student id has its own ReentrantLock. Different students never block each
- * other. All other fields are final and immutable. The unique index
- * uq_one_entry_per_meal in the database is a second line of defence.
+ * each student id has its own ReentrantLock. JDBC also holds a database row lock
+ * for the decision so independent application processes share the same ordering.
  */
 public class AttendanceTracker {
 
@@ -80,7 +79,7 @@ public class AttendanceTracker {
         ScanLog saved;
         lock.lock();
         try {
-            saved = decideAndSave(user, event);
+            saved = scanLogs.withStudentLock(user.getId(), repository -> decideAndSave(repository, user, event));
         } finally {
             lock.unlock();
         }
@@ -91,7 +90,7 @@ public class AttendanceTracker {
         return new ScanResult(saved.scanType(), saved.mealType(), user.getFullName(), saved.scannedAt());
     }
 
-    private ScanLog decideAndSave(User user, ScanEvent event) {
+    private ScanLog decideAndSave(IScanLogRepository scanLogs, User user, ScanEvent event) {
         Optional<ScanLog> last = scanLogs.findLastScan(user.getId());
         LocalDate today = event.scannedAt().atZone(zone).toLocalDate();
 
@@ -101,12 +100,14 @@ public class AttendanceTracker {
 
         ScanType type;
         MealType meal;
-        if (last.isPresent() && last.get().scanType() == ScanType.IN && last.get().scanDate().equals(today)) {
+        Optional<MealType> currentMeal = schedule.mealAt(event.scannedAt().atZone(zone).toLocalTime());
+        if (last.isPresent() && last.get().scanType() == ScanType.IN && last.get().scanDate().equals(today)
+                && (currentMeal.isEmpty() || currentMeal.get() == last.get().mealType())) {
             type = ScanType.OUT;
             meal = last.get().mealType();
         } else {
             type = ScanType.IN;
-            meal = schedule.mealAt(event.scannedAt().atZone(zone).toLocalTime())
+            meal = currentMeal
                     .orElseThrow(() -> new ScanRejectedException(Reason.OUTSIDE_MEAL_WINDOW,
                             "Mess is not serving a meal right now"));
             if (scanLogs.hasEntry(user.getId(), meal, today)) {

@@ -88,6 +88,43 @@ async function casesList() {
     return card;
   },admin?'No escalations to review.':'No feedback or complaints yet.');
 }
+async function attendanceList() {
+  const visits=await api('student/attendance');
+  const entries=visits.map(visit=>el('p',visit.scanType+' · '+visit.mealType+' · '+
+    new Date(visit.scannedAt).toLocaleString(undefined,{timeZone:'Asia/Karachi'})));
+  byId('visitList').replaceChildren(...(entries.length?entries:[el('p','No attendance recorded.')]));
+}
+function billText(bill) {
+  return bill.id+' · '+bill.meals+' meal(s) · PKR '+(bill.payablePaisa/100).toFixed(2)+' · Due '+bill.due+' · '+bill.status;
+}
+async function billsList() {
+  const bills=await api('student/bills');
+  const entries=bills.map(bill=>{
+    const row=el('article');row.append(el('p',billText(bill)));
+    if(session.demo && bill.status!=='PAID' && bill.payablePaisa>0) {
+      row.append(button('Simulate JazzCash payment',async()=>{
+        await api('student/bills/'+encodeURIComponent(bill.id)+'/simulate-payment','POST');await billsList();
+      },'Simulated payment recorded.'));
+    }
+    return row;
+  });
+  byId('billList').replaceChildren(...(entries.length?entries:[el('p','No bills issued.')]));
+}
+async function integrationPanels() {
+  byId('scanPanel').hidden=!staff;byId('issuePanel').hidden=!staff;
+  byId('attendancePanel').hidden=!student;byId('billsPanel').hidden=!student;
+  form('terminalScan',null,async(v,f)=>{
+    byId('scanResult').textContent='';
+    const scan=await api('staff/attendance','POST',v);
+    byId('scanResult').textContent=scan.scanType+' · '+scan.mealType+' · '+scan.studentName;f.reset();
+  });
+  form('issueBill','Bill available in the student portal.',async v=>{
+    byId('issuedBill').textContent=billText(await api('staff/bills','POST',v));
+  });
+  byId('refreshAttendance').onclick=action('Attendance refreshed.',attendanceList);
+  byId('refreshBills').onclick=action('Bills refreshed.',billsList);
+  if(student) await Promise.all([attendanceList(),billsList()]);
+}
 async function start() {
   session=await api('session');
   staff=session.roles.includes('ROLE_STAFF');student=session.roles.includes('ROLE_STUDENT');admin=session.roles.includes('ROLE_ADMIN');
@@ -109,6 +146,7 @@ async function start() {
   form('replay','Replay queued. Refresh the student inbox to check the result.',v=>api('staff/fixtures/'+encodeURIComponent(v.id)+'/replay','POST'));
   byId('refreshInbox').onclick=action('Inbox refreshed.',inboxList);byId('refreshCases').onclick=action('Case list refreshed.',casesList);
   if(student||staff) await menuList();if(student) await inboxList();if(staff||admin) await casesList();
+  if(session.integrated) await integrationPanels();
   byId('notice').textContent=session.name?'Signed in as '+session.name+'.':'Sign in to use your desk, or track a submission below.';
 }
 start().catch(err=>say(err.message,true));

@@ -57,7 +57,7 @@ public final class PostgresDatabase implements AutoCloseable {
 
     /** Creates the tables from schema.sql if they do not exist yet (safe to run at every start). */
     public void initialize() {
-        try (InputStream in = PostgresDatabase.class.getResourceAsStream("/schema.sql")) {
+        try (InputStream in = PostgresDatabase.class.getResourceAsStream("/billing/schema.sql")) {
             if (in == null) {
                 throw new PersistenceException("schema.sql not found on the classpath", null);
             }

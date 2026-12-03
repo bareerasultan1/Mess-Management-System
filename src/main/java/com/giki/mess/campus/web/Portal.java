@@ -32,7 +32,8 @@ class Portal {
     @GetMapping("/session") Map<String,Object> session(Authentication auth,CsrfToken token) {
         if (auth instanceof org.springframework.security.authentication.AnonymousAuthenticationToken) auth=null;
         return Map.of("name",auth==null?"":auth.getName(),"roles",auth==null?List.of():auth.getAuthorities().stream()
-            .map(r->r.getAuthority()).toList(),"csrf",token.getToken(),"demo",env.acceptsProfiles(Profiles.of("demo")));
+            .map(r->r.getAuthority()).toList(),"csrf",token.getToken(),"demo",env.acceptsProfiles(Profiles.of("demo")),
+            "integrated",env.acceptsProfiles(Profiles.of("integrated")));
     }
     @GetMapping("/student/menus") List<Menus.Menu> browse(@RequestParam(required=false) LocalDate day,
             @RequestParam(required=false) String meal,@RequestParam(defaultValue="0") int page) {

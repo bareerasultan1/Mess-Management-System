@@ -25,7 +25,7 @@ class Security {
             .formLogin(f -> f.permitAll().defaultSuccessUrl("/",true)).logout(l -> l.permitAll().logoutSuccessUrl("/"))
             .csrf(withDefaults()).build();
     }
-    @Bean @Profile("demo")
+    @Bean @Profile("demo & !integrated")
     UserDetailsService demoAccounts(@Value("${MESS_DEMO_PASSWORD}") String password) {
         if (password.isBlank()) throw new IllegalArgumentException("Set MESS_DEMO_PASSWORD.");
         var users = new InMemoryUserDetailsManager();
@@ -37,7 +37,7 @@ class Security {
         }
         return users;
     }
-    @Bean @Profile("!demo")
+    @Bean @Profile("!demo & !integrated")
     @org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean(UserDetailsService.class)
     UserDetailsService closedUntilIntegrated() { return new InMemoryUserDetailsManager(); }
 }

@@ -130,6 +130,14 @@ class AttendanceTrackerTest {
     }
 
     @Test
+    void nextMealStartsEvenWhenPreviousExitWasMissed() {
+        tracker.processScan(scan(ALI, "2026-11-19T08:00:00"));
+        ScanResult result = tracker.processScan(scan(ALI, "2026-11-19T13:00:00"));
+        assertEquals(ScanType.IN, result.scanType());
+        assertEquals(MealType.LUNCH, result.mealType());
+    }
+
+    @Test
     void forgottenExitYesterdayDoesNotTurnTodaysFirstScanIntoAnExit() {
         tracker.processScan(scan(ALI, "2026-11-18T13:00:00"));   // IN, never scanned out
         ScanResult r = tracker.processScan(scan(ALI, "2026-11-19T13:00:00"));

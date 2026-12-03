@@ -39,7 +39,7 @@ abstract class PostgresSuite {
         String pass=System.getenv().getOrDefault("MESS_DB_PASSWORD","");
         String schema="campus_test_"+UUID.randomUUID().toString().replace("-","");
         try(var c=DriverManager.getConnection(url,user,pass); var s=c.createStatement()) { s.execute("create schema "+schema); }
-        settings.add("spring.datasource.url",()->url);
+        settings.add("spring.datasource.url",()->url+(url.contains("?")?"&":"?")+"currentSchema="+schema);
         settings.add("spring.datasource.username",()->user);
         settings.add("spring.datasource.password",()->pass);
         settings.add("spring.datasource.hikari.schema",()->schema);

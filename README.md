@@ -66,4 +66,19 @@ The Attendance module (Bareera) plugs in through `AttendanceDataSource` and `Att
 ## Campus portal
 
 
-Run the Windows demo or verification suite with [the setup and walkthrough](docs/m2/RUNBOOK.md). The [M2 evidence record](docs/m2/MILESTONE-2.md) maps implementation and actual results to the original RTM, including the pending Spring build and performance targets. The feature branch uses JDK 21, Spring Boot and PostgreSQL. The billing branch remains a separate Maven/SQLite project.
+The [campus walkthrough](docs/m2/RUNBOOK.md) covers menus, the inbox, feedback, complaints, and ratings. The [M2 evidence record](docs/m2/MILESTONE-2.md) maps that module's implementation to the original requirements. Use the integrated setup below to run those features with the shared account, attendance, and billing modules.
+
+## Integrated semester demo
+
+Use JDK 22, Maven, and PostgreSQL 17. The integrated portal uses the PostgreSQL-backed accounts and scans from `digital-mess/`, the billing engine from `billing-payment/`, and the root Spring portal.
+
+On Windows with PostgreSQL 17 installed, run `pwsh -File scripts/demo.ps1 -Action Run` from the repository root. Use `-PgBin` to point to a different PostgreSQL bin folder. The script starts an isolated local database and seeds demo accounts on first launch. Keep the same demo password across launches with the same database. The default password is `LocalMessDemo22` and is for this loopback-only demo database.
+
+1. Open http://127.0.0.1:8080 and sign in as `staff`. During a configured Karachi meal window scan RFID `04A3B2C1`. Repeat immediately to see the duplicate rejection. After six seconds scan again to record OUT.
+2. Issue the current month's bill for `student`. The bill counts persisted IN records, and repeating issuance updates the same bill and preserves one issuance notification.
+3. Sign in as `student` in another browser session. Check attendance, the bill and the inbox. Use the demo JazzCash button to settle the bill and stop pending reminders.
+4. Use the same staff and student sessions to publish a menu, submit a complaint and view its status. The admin account can review eligible escalations.
+
+For a manually managed PostgreSQL database, set `MESS_DB_URL`, `MESS_DB_USER`, and `MESS_DB_PASSWORD`. Build the attendance and billing projects with `mvn -f digital-mess/pom.xml install` and `mvn -f billing-payment/pom.xml install`, then run the portal with `SPRING_PROFILES_ACTIVE=integrated`. Use `demo,integrated` and set `MESS_DEMO_PASSWORD` only for a disposable demo. In a non-demo setup, provision accounts through the trusted attendance account service and populate `campus_billing_student` with each billable user's existing registration number. Registered absences are currently outside the integrated data source. Credentials and payment gateways are simulated. Complaint tracking and ratings retain the campus module's anonymous design.
+
+Run the full PostgreSQL integration suite with `pwsh -File scripts/demo.ps1 -Action Verify`, or set `MESS_TEST_DB_URL` for a disposable PostgreSQL database and run `mvn test` from the root after installing both modules.

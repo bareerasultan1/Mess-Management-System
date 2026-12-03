@@ -22,10 +22,10 @@ try {
         if (Test-Path "$data/postmaster.pid") { & "$PgBin/pg_ctl.exe" stop -D $data -m fast; Check-Exit 'Stop demo PostgreSQL' }
         return
     }
-    if (!$env:JAVA_HOME -and (Test-Path "$env:ProgramFiles/Java/jdk-21/bin/javac.exe")) {
-        $env:JAVA_HOME="$env:ProgramFiles/Java/jdk-21"
+    if (!$env:JAVA_HOME -and (Test-Path "$env:ProgramFiles/Java/jdk-22/bin/javac.exe")) {
+        $env:JAVA_HOME="$env:ProgramFiles/Java/jdk-22"
     }
-    if (!$env:JAVA_HOME -or !(Test-Path "$env:JAVA_HOME/bin/javac.exe")) { throw 'Set JAVA_HOME to JDK 21 or newer.' }
+    if (!$env:JAVA_HOME -or !(Test-Path "$env:JAVA_HOME/bin/javac.exe")) { throw 'Set JAVA_HOME to JDK 22.' }
     New-Item -ItemType Directory -Force $localDir | Out-Null
     $maven=Get-Command mvn.cmd -ErrorAction SilentlyContinue
     if ($maven) { $mvn=$maven.Source }
@@ -73,15 +73,19 @@ alter role campus set log_error_verbosity='terse';
 '@ | & "$PgBin/psql.exe" @pgArgs
     Check-Exit 'Prepare scoped demo role and database'
     Remove-Item Env:PGPASSWORD
+    & $mvn -B -f digital-mess/pom.xml -DskipTests install
+    Check-Exit 'Install attendance module'
+    & $mvn -B -f billing-payment/pom.xml '-Djacoco.skip=true' '-Dspotbugs.skip=true' -DskipTests install
+    Check-Exit 'Install billing module'
     if ($Action -eq 'Verify') {
         & $mvn -B clean verify pmd:pmd
         Check-Exit 'Build, PostgreSQL tests, coverage and PMD'
     } else {
-        $env:SPRING_PROFILES_ACTIVE='demo'
+        $env:SPRING_PROFILES_ACTIVE='demo,integrated'
         $env:MESS_BIND='127.0.0.1'
         if (!$env:MESS_DEMO_PASSWORD) {
-            $env:MESS_DEMO_PASSWORD=[guid]::NewGuid().ToString('N').Substring(0,14)
-            Write-Host "Local demo sign-in password (this run): $env:MESS_DEMO_PASSWORD"
+            $env:MESS_DEMO_PASSWORD='LocalMessDemo22'
+            Write-Host 'Local demo sign-in password: LocalMessDemo22'
         }
         Write-Host 'Open http://127.0.0.1:8080 and sign in as staff, student, student2, or admin.'
         & $mvn spring-boot:run

@@ -33,6 +33,13 @@
   </dependencies>
 
   <build>
+    <resources>
+      <resource>
+        <directory>db</directory>
+        <targetPath>attendance</targetPath>
+        <includes><include>schema.sql</include></includes>
+      </resource>
+    </resources>
     <plugins>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>

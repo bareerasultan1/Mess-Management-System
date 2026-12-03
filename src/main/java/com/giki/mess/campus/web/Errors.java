@@ -13,6 +13,10 @@ class Errors {
     record Problem(String message) {}
     @ExceptionHandler(IllegalArgumentException.class) @ResponseStatus(HttpStatus.BAD_REQUEST)
     Problem invalid(IllegalArgumentException ex) { return new Problem(ex.getMessage()); }
+    @ExceptionHandler(com.mess.exception.ValidationException.class) @ResponseStatus(HttpStatus.BAD_REQUEST)
+    Problem invalidScan(com.mess.exception.ValidationException ex) { return new Problem(ex.getMessage()); }
+    @ExceptionHandler(com.mess.exception.ScanRejectedException.class) @ResponseStatus(HttpStatus.CONFLICT)
+    Problem rejectedScan(com.mess.exception.ScanRejectedException ex) { return new Problem(ex.getMessage()); }
     @ExceptionHandler({HttpMessageNotReadableException.class,MethodArgumentTypeMismatchException.class})
     @ResponseStatus(HttpStatus.BAD_REQUEST) Problem malformed() { return new Problem("Check the submitted values and date format."); }
     @ExceptionHandler(Conflict.class) @ResponseStatus(HttpStatus.CONFLICT)
