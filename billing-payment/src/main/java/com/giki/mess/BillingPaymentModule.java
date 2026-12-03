@@ -25,6 +25,7 @@ import com.giki.mess.repository.persistence.PostgresBillRepository;
 import com.giki.mess.repository.persistence.PostgresDatabase;
 import com.giki.mess.repository.persistence.PostgresLedgerRepository;
 import com.giki.mess.repository.persistence.PostgresPaymentRepository;
+import com.giki.mess.repository.persistence.PostgresScanEventStore;
 import com.giki.mess.repository.persistence.PostgresSettlementStore;
 import java.time.Clock;
 import java.util.EnumMap;
@@ -64,7 +65,7 @@ public final class BillingPaymentModule implements AutoCloseable {
 
         TariffConfiguration tariff = TariffConfiguration.defaults();
         this.billing = new BillingServiceImpl(ledgers, bills, attendance, tariff,
-            BillingStrategies.defaults(tariff));
+            BillingStrategies.defaults(tariff), new PostgresScanEventStore(database));
 
         this.jazzCash = new JazzCashProcessor(secrets.get(PaymentChannel.JAZZCASH), clock);
         this.easyPaisa = new EasyPaisaProcessor(secrets.get(PaymentChannel.EASYPAISA), clock);

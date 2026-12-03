@@ -138,6 +138,19 @@ public final class StudentLedger {
      *
      * @param amount PKR amount to credit (must be positive)
      */
+    /**
+     * Undoes a meal debit that could not be saved.
+     */
+    public void reverseDebit(Money amount) {
+        balanceLock.lock();
+        try {
+            this.balance = this.balance.minus(amount).floorAtZero();
+            this.unbilledMealCount = Math.max(0, this.unbilledMealCount - 1);
+        } finally {
+            balanceLock.unlock();
+        }
+    }
+
     public void creditAmount(Money amount) {
         if (amount == null || !amount.isPositive()) {
             throw new IllegalArgumentException(
