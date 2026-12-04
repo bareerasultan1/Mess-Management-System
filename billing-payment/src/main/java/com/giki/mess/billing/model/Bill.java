@@ -188,6 +188,16 @@ public final class Bill {
         }
     }
 
+    /**
+     * Puts the payment fields back after the settlement that changed them could not be saved.
+     */
+    public synchronized void restorePayment(Money previousNetPayable, PaymentStatus previousStatus) {
+        Guard.notNull(previousNetPayable, "previousNetPayable is required");
+        Guard.notNull(previousStatus, "previousStatus is required");
+        this.netPayable = previousNetPayable;
+        this.paymentStatus = previousStatus;
+    }
+
     // ── Getters (read-only access from outside) ──────────────────────────────
 
     public String getBillId() {

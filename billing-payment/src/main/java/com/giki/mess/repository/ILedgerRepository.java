@@ -2,6 +2,7 @@ package com.giki.mess.repository;
 
 import com.giki.mess.billing.model.StudentLedger;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /**
  * LEDGER REPOSITORY INTERFACE
@@ -22,4 +23,12 @@ public interface ILedgerRepository extends IRepository<StudentLedger, String> {
      * @return {@code Optional<StudentLedger>} — empty if student has no ledger account yet
      */
     Optional<StudentLedger> findByStudentId(String studentId);
+
+    /**
+     * Runs {@code work} while no other thread can save the same ledger. Stores that keep nothing
+     * outside memory have nothing to protect and simply run it.
+     */
+    default <T> T withLedgerLock(String studentId, Supplier<T> work) {
+        return work.get();
+    }
 }

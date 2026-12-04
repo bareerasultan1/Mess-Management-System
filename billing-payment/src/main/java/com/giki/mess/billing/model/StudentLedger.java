@@ -131,6 +131,19 @@ public final class StudentLedger {
     }
 
     /**
+     * Undoes a meal debit that could not be saved.
+     */
+    public void reverseDebit(Money amount) {
+        balanceLock.lock();
+        try {
+            this.balance = this.balance.minus(amount).floorAtZero();
+            this.unbilledMealCount = Math.max(0, this.unbilledMealCount - 1);
+        } finally {
+            balanceLock.unlock();
+        }
+    }
+
+    /**
      * Reduces the student's outstanding balance (they paid some money).
      * Called when a payment is reconciled.
      *
@@ -150,6 +163,35 @@ public final class StudentLedger {
             if (this.balance.isZero() && this.status == AccountStatus.SUSPENDED) {
                 this.status = AccountStatus.ACTIVE;
             }
+        } finally {
+            balanceLock.unlock();
+        }
+    }
+
+    /**
+     * Credits the account like {@link #creditAmount} and returns the state needed to undo it.
+     */
+    public LedgerSnapshot creditReversibly(Money amount) {
+        balanceLock.lock();
+        try {
+            Money before = balance;
+            AccountStatus statusBefore = status;
+            creditAmount(amount);                       // the lock is reentrant
+            return new LedgerSnapshot(before.minus(balance), unbilledMealCount, statusBefore);
+        } finally {
+            balanceLock.unlock();
+        }
+    }
+
+    /**
+     * Undoes a credit that could not be saved. Only the removed amount is added back, so meals
+     * debited in the meantime are kept.
+     */
+    public void reverseCredit(LedgerSnapshot credit) {
+        balanceLock.lock();
+        try {
+            this.balance = this.balance.plus(credit.balance());
+            this.status = credit.status();
         } finally {
             balanceLock.unlock();
         }

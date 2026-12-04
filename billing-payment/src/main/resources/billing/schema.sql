@@ -51,6 +51,12 @@ CREATE TABLE IF NOT EXISTS payment_transactions (
     CONSTRAINT uq_payment_idempotency UNIQUE (idempotency_key)
 );
 
+CREATE TABLE IF NOT EXISTS processed_scan_events (
+    event_id      VARCHAR(200) PRIMARY KEY,
+    student_id    VARCHAR(20)  NOT NULL REFERENCES student_ledgers(student_id),
+    processed_at  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE INDEX IF NOT EXISTS idx_bills_student ON bills(student_id);
 CREATE INDEX IF NOT EXISTS idx_payments_bill ON payment_transactions(bill_id);
 

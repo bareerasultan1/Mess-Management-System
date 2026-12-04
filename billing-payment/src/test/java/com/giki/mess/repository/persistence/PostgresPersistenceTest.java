@@ -77,7 +77,8 @@ class PostgresPersistenceTest {
             return found;
         });
 
-        assertThat(tables).containsExactly("bill_items", "bills", "payment_transactions", "student_ledgers");
+        assertThat(tables).containsExactly("bill_items", "bills", "payment_transactions", "processed_scan_events",
+            "student_ledgers");
     }
 
     @Test

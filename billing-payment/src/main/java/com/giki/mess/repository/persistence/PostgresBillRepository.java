@@ -18,6 +18,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Supplier;
 
 /**
  * PostgreSQL storage of bills and their itemised lines.
@@ -48,55 +50,70 @@ public class PostgresBillRepository implements IBillRepository {
 
     private final PostgresDatabase db;
     private final ConcurrentMap<String, Bill> cache = new ConcurrentHashMap<>();
-    private final ConcurrentMap<String, Object> writeLocks = new ConcurrentHashMap<>();
+    private final ConcurrentMap<String, ReentrantLock> writeLocks = new ConcurrentHashMap<>();
 
     public PostgresBillRepository(PostgresDatabase db) {
         this.db = db;
     }
 
     @Override
+    public <T> T withBillLock(String billId, Supplier<T> work) {
+        ReentrantLock lock = writeLocks.computeIfAbsent(billId, k -> new ReentrantLock());
+        lock.lock();
+        try {
+            return work.get();
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    @Override
     public Bill save(Bill bill) {
-        Object lock = writeLocks.computeIfAbsent(bill.getBillId(), k -> new Object());
-        synchronized (lock) {
-            Money net;
-            PaymentStatus status;
-            synchronized (bill) {                 // read the pair together (Bill locks on itself)
-                net = bill.getNetPayable();
-                status = bill.getPaymentStatus();
-            }
+        return withBillLock(bill.getBillId(), () -> {
             try {
                 db.inTransaction(c -> {
-                    try (PreparedStatement ps = c.prepareStatement(UPSERT)) {
-                        ps.setString(1, bill.getBillId());
-                        ps.setString(2, bill.getStudentId());
-                        ps.setInt(3, bill.getMonth());
-                        ps.setInt(4, bill.getYear());
-                        ps.setObject(5, bill.getDueDate());
-                        ps.setLong(6, bill.getBaseAmount().paisa());
-                        ps.setLong(7, bill.getRebateAmount().paisa());
-                        ps.setLong(8, bill.getFineAmount().paisa());
-                        ps.setLong(9, bill.getDiscountAmount().paisa());
-                        ps.setLong(10, net.paisa());
-                        ps.setString(11, status.name());
-                        var charges = bill.getMonthlyCharges();
-                        ps.setLong(12, charges.projectTopi().paisa());
-                        ps.setLong(13, charges.internet().paisa());
-                        ps.setLong(14, charges.service().paisa());
-                        ps.setLong(15, charges.gas().paisa());
-                        ps.executeUpdate();
-                    }
-                    replaceItems(c, bill);
+                    write(c, bill);
                     return null;
                 });
             } catch (SQLException e) {
                 throw new PersistenceException("Could not save bill " + bill.getBillId(), e);
             }
             cache.put(bill.getBillId(), bill);
-        }
-        return bill;
+            return bill;
+        });
     }
 
-    private void replaceItems(Connection c, Bill bill) throws SQLException {
+    /** Writes the bill and its items on an open transaction. */
+    static void write(Connection c, Bill bill) throws SQLException {
+        Money net;
+        PaymentStatus status;
+        synchronized (bill) {                 // read the pair together (Bill locks on itself)
+            net = bill.getNetPayable();
+            status = bill.getPaymentStatus();
+        }
+        try (PreparedStatement ps = c.prepareStatement(UPSERT)) {
+            ps.setString(1, bill.getBillId());
+            ps.setString(2, bill.getStudentId());
+            ps.setInt(3, bill.getMonth());
+            ps.setInt(4, bill.getYear());
+            ps.setObject(5, bill.getDueDate());
+            ps.setLong(6, bill.getBaseAmount().paisa());
+            ps.setLong(7, bill.getRebateAmount().paisa());
+            ps.setLong(8, bill.getFineAmount().paisa());
+            ps.setLong(9, bill.getDiscountAmount().paisa());
+            ps.setLong(10, net.paisa());
+            ps.setString(11, status.name());
+            var charges = bill.getMonthlyCharges();
+            ps.setLong(12, charges.projectTopi().paisa());
+            ps.setLong(13, charges.internet().paisa());
+            ps.setLong(14, charges.service().paisa());
+            ps.setLong(15, charges.gas().paisa());
+            ps.executeUpdate();
+        }
+        replaceItems(c, bill);
+    }
+
+    private static void replaceItems(Connection c, Bill bill) throws SQLException {
         try (PreparedStatement del = c.prepareStatement("DELETE FROM bill_items WHERE bill_id = ?")) {
             del.setString(1, bill.getBillId());
             del.executeUpdate();
@@ -223,8 +240,7 @@ public class PostgresBillRepository implements IBillRepository {
 
     @Override
     public void deleteById(String billId) {
-        Object lock = writeLocks.computeIfAbsent(billId, k -> new Object());
-        synchronized (lock) {
+        withBillLock(billId, () -> {
             try {
                 db.inTransaction(c -> {
                     try (PreparedStatement ps = c.prepareStatement("DELETE FROM bills WHERE bill_id = ?")) {
@@ -237,6 +253,7 @@ public class PostgresBillRepository implements IBillRepository {
                 throw new PersistenceException("Could not delete bill " + billId, e);
             }
             cache.remove(billId);
-        }
+            return null;
+        });
     }
 }

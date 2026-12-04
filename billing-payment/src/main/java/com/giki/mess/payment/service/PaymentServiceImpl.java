@@ -3,6 +3,7 @@ package com.giki.mess.payment.service;
 import com.giki.mess.billing.exception.BillNotFoundException;
 import com.giki.mess.billing.exception.LedgerNotFoundException;
 import com.giki.mess.billing.model.Bill;
+import com.giki.mess.billing.model.LedgerSnapshot;
 import com.giki.mess.billing.model.PaymentStatus;
 import com.giki.mess.billing.model.StudentLedger;
 import com.giki.mess.common.Money;
@@ -24,6 +25,7 @@ import com.giki.mess.payment.model.TransactionStatus;
 import com.giki.mess.repository.IBillRepository;
 import com.giki.mess.repository.ILedgerRepository;
 import com.giki.mess.repository.IPaymentRepository;
+import com.giki.mess.repository.ISettlementStore;
 import com.giki.mess.util.LogRedactor;
 import java.time.Duration;
 import java.time.Instant;
@@ -49,6 +51,7 @@ public class PaymentServiceImpl implements PaymentService {
 
     private final IdempotencyManager idempotency;
     private final Duration settlementSla;
+    private final ISettlementStore settlements;
 
     /**
      * Creates the service with its own idempotency gate.
@@ -73,12 +76,28 @@ public class PaymentServiceImpl implements PaymentService {
     public PaymentServiceImpl(PaymentProcessorFactory factory, IPaymentRepository payments,
                               IBillRepository bills, ILedgerRepository ledgers,
                               IdempotencyManager idempotency, Duration settlementSla) {
+        this(factory, payments, bills, ledgers, idempotency, settlementSla, (ledger, bill, settled) -> {
+            // Default for stores without transactions (in memory): three plain saves.
+            ledgers.save(ledger);
+            bills.save(bill);
+            payments.save(settled);
+        });
+    }
+
+    /**
+     * Full wiring, with the store that makes a settlement atomic.
+     */
+    public PaymentServiceImpl(PaymentProcessorFactory factory, IPaymentRepository payments,
+                              IBillRepository bills, ILedgerRepository ledgers,
+                              IdempotencyManager idempotency, Duration settlementSla,
+                              ISettlementStore settlements) {
         this.factory = factory;
         this.payments = payments;
         this.bills = bills;
         this.ledgers = ledgers;
         this.idempotency = idempotency;
         this.settlementSla = settlementSla;
+        this.settlements = settlements;
     }
 
     @Override
@@ -107,6 +126,66 @@ public class PaymentServiceImpl implements PaymentService {
             payments.save(tx);
             LOG.warn("Payment failed, gateway unavailable: tx={} channel={}", tx.getTransactionId(), channel);
             throw e;
+        }
+    }
+
+    /**
+     * Credits the ledger and the bill and stores all three records as one unit. If anything fails,
+     * memory is put back, nothing is stored and the key is released so the gateway can retry.
+     */
+    private void applySettlement(PaymentTransaction tx, TransactionRecord claim) {
+        try {
+            // Lock order everywhere: bill first, then ledger.
+            bills.withBillLock(tx.getBillId(), () -> ledgers.withLedgerLock(tx.getStudentId(), () -> {
+                Bill bill = bills.findById(tx.getBillId())
+                    .orElseThrow(() -> new BillNotFoundException(tx.getBillId()));
+                StudentLedger ledger = ledgers.findByStudentId(tx.getStudentId())
+                    .orElseThrow(() -> new LedgerNotFoundException(tx.getStudentId()));
+                creditAndStore(ledger, bill, tx);
+                return null;
+            }));
+        } catch (RuntimeException e) {
+            idempotency.release(tx.getIdempotencyKey(), claim);
+            throw e;
+        }
+        tx.markSuccess();
+        tx.markReconciled();
+    }
+
+    private void creditAndStore(StudentLedger ledger, Bill bill, PaymentTransaction tx) {
+        synchronized (bill) {
+            Money netBefore = bill.getNetPayable();
+            PaymentStatus statusBefore = bill.getPaymentStatus();
+            LedgerSnapshot credit = ledger.creditReversibly(tx.getAmount());
+            bill.applyPayment(tx.getAmount());
+            try {
+                settlements.saveSettlement(ledger, bill, settledCopyOf(tx));
+            } catch (RuntimeException e) {
+                ledger.reverseCredit(credit);
+                bill.restorePayment(netBefore, statusBefore);
+                throw e;
+            }
+        }
+    }
+
+    /** The transaction as it will look once stored; the live object changes only after that. */
+    private static PaymentTransaction settledCopyOf(PaymentTransaction tx) {
+        return PaymentTransaction.restore(tx.getTransactionId(), tx.getStudentId(), tx.getBillId(),
+            tx.getAmount(), tx.getChannel(), tx.getIdempotencyKey(), tx.getCreatedAt(),
+            TransactionStatus.RECONCILED);
+    }
+
+    /**
+     * A SUCCESS for a transaction already marked FAILED may mean the student was charged. It is not
+     * credited automatically and not acknowledged as a duplicate: someone has to check it with the
+     * gateway (inspection defect DEF-06).
+     */
+    private static void rejectLateSuccess(PaymentTransaction tx, PaymentCallback callback) {
+        if (tx.getStatus() == TransactionStatus.FAILED && callback.status() == CallbackStatus.SUCCESS) {
+            LOG.error("Reconciliation needed, SUCCESS after FAILED: tx={} reference={}",
+                tx.getTransactionId(), callback.gatewayReference());
+            throw new PaymentException("RECONCILIATION_REQUIRED",
+                "This payment was recorded as failed. It has been flagged to be checked with the provider.");
         }
     }
 
@@ -157,6 +236,8 @@ public class PaymentServiceImpl implements PaymentService {
         requireMatchesOriginalRequest(tx, callback);
         factory.getProcessor(tx.getChannel()).reconcile(callback); // signature + freshness
 
+        rejectLateSuccess(tx, callback);
+
         // Atomic gate: of all concurrent copies of this callback exactly one gets past here.
         TransactionRecord claim = new TransactionRecord(tx.getTransactionId(), Instant.now());
         if (!idempotency.tryAcquire(tx.getIdempotencyKey(), claim)) {
@@ -175,27 +256,7 @@ public class PaymentServiceImpl implements PaymentService {
             return tx;
         }
 
-        // Look everything up first so a missing record cannot leave a half-settled payment.
-        // If a lookup fails nothing has changed yet, so the key is given back for a retry.
-        Bill bill;
-        StudentLedger ledger;
-        try {
-            bill = bills.findById(tx.getBillId())
-                .orElseThrow(() -> new BillNotFoundException(tx.getBillId()));
-            ledger = ledgers.findByStudentId(tx.getStudentId())
-                .orElseThrow(() -> new LedgerNotFoundException(tx.getStudentId()));
-        } catch (RuntimeException e) {
-            idempotency.release(tx.getIdempotencyKey(), claim);
-            throw e;
-        }
-
-        tx.markSuccess();
-        ledger.creditAmount(tx.getAmount());
-        bill.applyPayment(tx.getAmount());   // atomic: compare and update under one lock
-        tx.markReconciled();
-        ledgers.save(ledger);
-        bills.save(bill);
-        payments.save(tx);
+        applySettlement(tx, claim);
 
         Duration took = Duration.ofNanos(System.nanoTime() - startedAt);
         if (took.compareTo(settlementSla) > 0) {

@@ -14,6 +14,8 @@ import com.giki.mess.billing.strategy.BillingCalculationStrategy;
 import com.giki.mess.common.Money;
 import com.giki.mess.repository.IBillRepository;
 import com.giki.mess.repository.ILedgerRepository;
+import com.giki.mess.repository.IScanEventStore;
+import com.giki.mess.repository.persistence.InMemoryScanEventStore;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -47,17 +49,29 @@ public class BillingServiceImpl implements BillingService {
      * Scan events already billed. Thread-safe set, in memory only; a database table with a
      * UNIQUE event id is a planned improvement.
      */
-    private final Set<String> recordedScanEvents = ConcurrentHashMap.newKeySet();
+    private final Set<String> scansInProgress = ConcurrentHashMap.newKeySet();
+    private final IScanEventStore scanEvents;
 
     /** Wires the service to its collaborators (all supplied from outside: dependency injection). */
     public BillingServiceImpl(ILedgerRepository ledgers, IBillRepository bills,
                               AttendanceDataSource attendance, TariffConfiguration tariff,
                               Map<StudentCategory, BillingCalculationStrategy> strategies) {
+        this(ledgers, bills, attendance, tariff, strategies, new InMemoryScanEventStore(ledgers));
+    }
+
+    /**
+     * Full wiring, with the store that remembers processed scan events across restarts.
+     */
+    public BillingServiceImpl(ILedgerRepository ledgers, IBillRepository bills,
+                              AttendanceDataSource attendance, TariffConfiguration tariff,
+                              Map<StudentCategory, BillingCalculationStrategy> strategies,
+                              IScanEventStore scanEvents) {
         this.tariff = tariff;
         this.strategies = strategies;
         this.ledgers = ledgers;
         this.bills = bills;
         this.attendance = attendance;
+        this.scanEvents = scanEvents;
     }
 
     @Override
@@ -66,55 +80,59 @@ public class BillingServiceImpl implements BillingService {
         StudentLedger ledger = findLedger(studentId);
         BillingCalculationStrategy strategy = strategyFor(ledger);
 
-        // A bill that already received a payment must never be recalculated or overwritten.
-        Optional<Bill> existing = bills.findByStudentAndMonth(studentId, month, year);
-        if (existing.isPresent() && hasReceivedPayment(existing.get())) {
-            return existing.get();
-        }
-
         String billId = "BILL-" + studentId + "-" + year + "-" + month;
-        List<BillItem> items = new ArrayList<>();
-        Set<LocalDate> daysWithMeals = new HashSet<>();
-        Set<LocalDate> lunchDinnerDays = new HashSet<>();
-        Money base = Money.ZERO;
-        for (MealRecord meal : attendance.mealsFor(studentId, month, year)) {
-            if (tariff.usesCampusMonthlyPlan() && meal.mealType() != MealType.BREAKFAST
-                    && !lunchDinnerDays.add(meal.scanTime().toLocalDate())) {
-                continue;
+        // The bill lock is also taken by settlement, so a payment can never arrive between the
+        // check below and the save, and then be overwritten (inspection defect DEF-07).
+        return bills.withBillLock(billId, () -> {
+            // A bill that already received a payment must never be recalculated or overwritten.
+            Optional<Bill> existing = bills.findByStudentAndMonth(studentId, month, year);
+            if (existing.isPresent() && hasReceivedPayment(existing.get())) {
+                return existing.get();
             }
-            daysWithMeals.add(meal.scanTime().toLocalDate());
-            Money rate = strategy.rateFor(meal.mealType());
-            items.add(new BillItem(meal.eventId(), billId, studentId,
-                meal.scanTime(), meal.mealType(), rate));
-            base = base.plus(rate);
-        }
-        if (items.isEmpty() && !tariff.usesCampusMonthlyPlan()) {
-            base = tariff.administrativeCharge();   // minimal charge when no meals were eaten
-        }
 
-        Money rebate = calculateRebate(
-            attendance.registeredAbsences(studentId, month, year), daysWithMeals, month, year, strategy);
-        Money mealCostAfterRebate = base.minus(rebate).floorAtZero();
-        Money discount = strategy.discountOn(mealCostAfterRebate);
+            List<BillItem> items = new ArrayList<>();
+            Set<LocalDate> daysWithMeals = new HashSet<>();
+            Set<LocalDate> lunchDinnerDays = new HashSet<>();
+            Money base = Money.ZERO;
+            for (MealRecord meal : attendance.mealsFor(studentId, month, year)) {
+                if (tariff.usesCampusMonthlyPlan() && meal.mealType() != MealType.BREAKFAST
+                        && !lunchDinnerDays.add(meal.scanTime().toLocalDate())) {
+                    continue;
+                }
+                daysWithMeals.add(meal.scanTime().toLocalDate());
+                Money rate = strategy.rateFor(meal.mealType());
+                items.add(new BillItem(meal.eventId(), billId, studentId,
+                    meal.scanTime(), meal.mealType(), rate));
+                base = base.plus(rate);
+            }
+            if (items.isEmpty() && !tariff.usesCampusMonthlyPlan()) {
+                base = tariff.administrativeCharge();   // minimal charge when no meals were eaten
+            }
 
-        LocalDate dueDate = LocalDate.of(year, month, 1).plusMonths(1)
-            .withDayOfMonth(tariff.dueDayOfNextMonth());
-        Money fine = Money.ZERO;
-        if (asOfDate.isAfter(dueDate)) {
-            fine = mealCostAfterRebate.minus(discount).percent(tariff.lateFinePercent());
-        }
+            Money rebate = calculateRebate(
+                attendance.registeredAbsences(studentId, month, year), daysWithMeals, month, year, strategy);
+            Money mealCostAfterRebate = base.minus(rebate).floorAtZero();
+            Money discount = strategy.discountOn(mealCostAfterRebate);
 
-        var charges = Bill.MonthlyCharges.NONE;
-        if (tariff.usesCampusMonthlyPlan()) {
-            Money projectTopi = Money.pkr(25);
-            Money internet = Money.pkr(700);
-            Money percentageBase = mealCostAfterRebate.minus(discount).floorAtZero().plus(projectTopi).plus(internet);
-            charges = new Bill.MonthlyCharges(projectTopi,internet,percentageBase.percent(2),percentageBase.percent(2));
-        }
-        Bill bill = new Bill(billId, studentId, month, year, dueDate,
-            base, rebate, fine, discount, items, charges);
-        applyBillToLedger(ledger, bill, existing);
-        return bills.save(bill);
+            LocalDate dueDate = LocalDate.of(year, month, 1).plusMonths(1)
+                .withDayOfMonth(tariff.dueDayOfNextMonth());
+            Money fine = Money.ZERO;
+            if (asOfDate.isAfter(dueDate)) {
+                fine = mealCostAfterRebate.minus(discount).percent(tariff.lateFinePercent());
+            }
+
+            var charges = Bill.MonthlyCharges.NONE;
+            if (tariff.usesCampusMonthlyPlan()) {
+                Money projectTopi = Money.pkr(25);
+                Money internet = Money.pkr(700);
+                Money percentageBase = mealCostAfterRebate.minus(discount).floorAtZero().plus(projectTopi).plus(internet);
+                charges = new Bill.MonthlyCharges(projectTopi, internet, percentageBase.percent(2), percentageBase.percent(2));
+            }
+            Bill bill = new Bill(billId, studentId, month, year, dueDate,
+                base, rebate, fine, discount, items, charges);
+            applyBillToLedger(ledger, bill, existing);
+            return bills.save(bill);
+        });
     }
 
     private static void requireValidBillRequest(String studentId, int month, LocalDate asOfDate) {
@@ -174,25 +192,35 @@ public class BillingServiceImpl implements BillingService {
     public void recordMealSwipe(String studentId, MealType mealType,
                                 LocalDateTime scanTime, String eventId) {
         requireValidSwipe(studentId, mealType, scanTime, eventId);
-        // Atomic replay guard: add() returns false if another thread already recorded this scan.
-        if (!recordedScanEvents.add(eventId)) {
-            LOG.info("Replayed scan event ignored: event={}", eventId);
+        // Atomic gate between threads: add() returns false while another thread handles this scan.
+        if (!scansInProgress.add(eventId)) {
+            LOG.info("Scan event already being processed: event={}", eventId);
             return;
         }
-        boolean debited = false;
         try {
-            StudentLedger ledger = findLedger(studentId);
-            ledger.debitAmount(strategyFor(ledger).rateFor(mealType));
-            debited = true;
-            ledgers.save(ledger);
-        } catch (RuntimeException e) {
-            if (!debited) {
-                recordedScanEvents.remove(eventId);   // nothing was billed, so allow a retry
+            if (scanEvents.isProcessed(eventId)) {
+                LOG.info("Replayed scan event ignored: event={}", eventId);
+                return;
             }
-            // If the debit already happened the event stays recorded: a retry must not bill the
-            // meal twice, and the next successful save of this ledger stores the debit.
-            throw e;
+            debitOnce(findLedger(studentId), mealType, eventId);
+        } finally {
+            scansInProgress.remove(eventId);
         }
+    }
+
+    /** Debits one meal and stores it with its event id; a failed save leaves the account unchanged. */
+    private void debitOnce(StudentLedger ledger, MealType mealType, String eventId) {
+        Money rate = strategyFor(ledger).rateFor(mealType);
+        ledgers.withLedgerLock(ledger.getStudentId(), () -> {
+            ledger.debitAmount(rate);
+            try {
+                scanEvents.saveDebit(ledger, eventId);
+            } catch (RuntimeException e) {
+                ledger.reverseDebit(rate);
+                throw e;
+            }
+            return null;
+        });
     }
 
     private static void requireValidSwipe(String studentId, MealType mealType,
