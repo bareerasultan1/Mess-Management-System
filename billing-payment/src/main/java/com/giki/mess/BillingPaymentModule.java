@@ -54,14 +54,13 @@ public final class BillingPaymentModule implements AutoCloseable {
     private final BankTransferProcessor bankTransfer;
 
     private BillingPaymentModule(DatabaseConfig databaseConfig, Clock clock, Map<PaymentChannel, String> secrets,
-                                 AttendanceDataSource attendance) {
+                                 AttendanceDataSource attendance, TariffConfiguration tariff) {
         this.database = PostgresDatabase.connect(databaseConfig);
         database.initialize();
         this.ledgers = new PostgresLedgerRepository(database);
         this.bills = new PostgresBillRepository(database);
         this.payments = new PostgresPaymentRepository(database);
 
-        TariffConfiguration tariff = TariffConfiguration.defaults();
         this.billing = new BillingServiceImpl(ledgers, bills, attendance, tariff,
             BillingStrategies.defaults(tariff));
 
@@ -96,7 +95,13 @@ public final class BillingPaymentModule implements AutoCloseable {
     public static BillingPaymentModule create(DatabaseConfig databaseConfig, Clock clock,
                                               Map<PaymentChannel, String> secrets,
                                               AttendanceDataSource attendance) {
-        return new BillingPaymentModule(databaseConfig, clock, secrets, attendance);
+        return create(databaseConfig,clock,secrets,attendance,TariffConfiguration.defaults());
+    }
+
+    public static BillingPaymentModule create(DatabaseConfig databaseConfig, Clock clock,
+                                              Map<PaymentChannel, String> secrets,
+                                              AttendanceDataSource attendance, TariffConfiguration tariff) {
+        return new BillingPaymentModule(databaseConfig, clock, secrets, attendance, tariff);
     }
 
     public BillingPaymentApi api() {

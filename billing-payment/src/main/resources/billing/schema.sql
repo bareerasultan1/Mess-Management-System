@@ -53,3 +53,8 @@ CREATE TABLE IF NOT EXISTS payment_transactions (
 
 CREATE INDEX IF NOT EXISTS idx_bills_student ON bills(student_id);
 CREATE INDEX IF NOT EXISTS idx_payments_bill ON payment_transactions(bill_id);
+
+ALTER TABLE bills ADD COLUMN IF NOT EXISTS project_topi_paisa BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE bills ADD COLUMN IF NOT EXISTS internet_paisa BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE bills ADD COLUMN IF NOT EXISTS service_paisa BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE bills ADD COLUMN IF NOT EXISTS gas_paisa BIGINT NOT NULL DEFAULT 0;

@@ -44,10 +44,16 @@ public final class Bill {
     private final Money rebateAmount;
     private final Money fineAmount;
     private final Money discountAmount;
+    private final MonthlyCharges monthlyCharges;
     private Money netPayable;
 
     // Mutable state — only changes via controlled methods below
     private PaymentStatus paymentStatus;
+
+    public record MonthlyCharges(Money projectTopi, Money internet, Money service, Money gas) {
+        public static final MonthlyCharges NONE = new MonthlyCharges(Money.ZERO,Money.ZERO,Money.ZERO,Money.ZERO);
+        public Money total() { return projectTopi.plus(internet).plus(service).plus(gas); }
+    }
 
     /**
      * Full constructor — all monetary amounts are passed at creation time.
@@ -56,6 +62,12 @@ public final class Bill {
     public Bill(String billId, String studentId, int month, int year,
                 LocalDate dueDate, Money baseAmount, Money rebateAmount,
                 Money fineAmount, Money discountAmount, List<BillItem> items) {
+        this(billId,studentId,month,year,dueDate,baseAmount,rebateAmount,fineAmount,discountAmount,items,MonthlyCharges.NONE);
+    }
+
+    public Bill(String billId, String studentId, int month, int year,
+                LocalDate dueDate, Money baseAmount, Money rebateAmount,
+                Money fineAmount, Money discountAmount, List<BillItem> items, MonthlyCharges monthlyCharges) {
 
         // Defensive validation
         Guard.notBlank(billId, "Bill ID cannot be null or blank");
@@ -82,10 +94,12 @@ public final class Bill {
         this.rebateAmount   = rebateAmount;
         this.fineAmount     = fineAmount;
         this.discountAmount = discountAmount;
+        this.monthlyCharges = java.util.Objects.requireNonNull(monthlyCharges);
         this.items          = new ArrayList<>(items); // Defensive copy — caller can't mutate our list
 
         // Calculate net payable: base - rebate + fine - discount, clamped at 0 minimum
-        this.netPayable     = baseAmount.minus(rebateAmount).plus(fineAmount).minus(discountAmount).floorAtZero();
+        this.netPayable     = baseAmount.minus(rebateAmount).plus(fineAmount).minus(discountAmount)
+            .plus(monthlyCharges.total()).floorAtZero();
         this.paymentStatus  = PaymentStatus.UNPAID;
     }
 
@@ -94,8 +108,16 @@ public final class Bill {
                                LocalDate dueDate, Money baseAmount, Money rebateAmount,
                                Money fineAmount, Money discountAmount, Money netPayable,
                                PaymentStatus paymentStatus, List<BillItem> items) {
+        return restore(billId,studentId,month,year,dueDate,baseAmount,rebateAmount,fineAmount,discountAmount,
+            netPayable,paymentStatus,items,MonthlyCharges.NONE);
+    }
+
+    public static Bill restore(String billId, String studentId, int month, int year,
+                               LocalDate dueDate, Money baseAmount, Money rebateAmount,
+                               Money fineAmount, Money discountAmount, Money netPayable,
+                               PaymentStatus paymentStatus, List<BillItem> items, MonthlyCharges monthlyCharges) {
         Bill bill = new Bill(billId, studentId, month, year, dueDate, baseAmount, rebateAmount,
-            fineAmount, discountAmount, items);
+            fineAmount, discountAmount, items, monthlyCharges);
         if (netPayable == null || netPayable.isNegative() || paymentStatus == null) {
             throw new IllegalArgumentException(
                 "netPayable and paymentStatus are required");
@@ -106,6 +128,8 @@ public final class Bill {
         }
         return bill;
     }
+
+    public MonthlyCharges getMonthlyCharges() { return monthlyCharges; }
 
     // ── Controlled state transitions ─────────────────────────────────────────
 

@@ -1,18 +1,190 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GIKI · Mess desk</title><link rel="stylesheet" href="/campus.css"><script src="/app.js" defer></script></head>
-<body><header><div><span>GIKI · Campus dining</span><h1>Mess desk</h1></div><div id="account"></div></header>
-<main><p id="notice" role="status" tabindex="-1">Opening the desk…</p>
-<section id="menus" hidden><h2>Meal menus</h2><form id="filter"><label>Date<input name="day" type="date"></label><label>Meal<select name="meal"><option value="">All meals</option><option>BREAKFAST</option><option>LUNCH</option><option>DINNER</option></select></label><button>Find menus</button></form><div id="menuList"></div></section>
-<section id="draft" hidden><h2>Create a draft</h2><form id="create"><label>Date<input type="date" name="day" required></label><label>Meal<select name="meal"><option>BREAKFAST</option><option>LUNCH</option><option>DINNER</option></select></label><label>Dishes<input name="dishes" maxlength="500" required></label><label><input name="special" type="checkbox"> Special meal</label><button>Save draft</button></form></section>
-<section id="alerts" hidden><h2>My inbox</h2><button id="refreshInbox">Refresh inbox</button><div id="inboxList"></div></section>
+<body>
+<div id="welcome" class="welcome" hidden>
+  <div class="welcome-visual">
+    <a class="brand" href="/" aria-label="Mess Management System home"><span class="brand-mark" aria-hidden="true"></span><span>Mess Management System</span></a>
+  </div>
+  <div class="auth-area">
+    <div id="landing" class="auth-card">
+      <h1>Simplify Your Daily<br>Mess Tasks with Ease</h1>
+      <p>Efficiently manage mess operations, from attendance to billing, all in one place.</p>
+      <a class="primary" href="#login">Get Started <span aria-hidden="true">→</span></a>
+    </div>
+    <div id="login" class="auth-card" hidden>
+      <nav class="login-switch" aria-label="Sign-in type">
+        <a href="#login" aria-current="page">Student</a><a href="#staff">Staff</a><a href="#admin">Admin</a>
+      </nav>
+      <span class="brand-mark auth-mark" aria-hidden="true"></span>
+      <h2>Student sign in</h2>
+      <p>Welcome to the Mess Management System.</p>
+      <form id="loginForm" method="post" action="/login">
+        <input type="hidden" name="_csrf">
+        <input type="hidden" name="portal" value="student">
+        <label>Username<input name="username" autocomplete="username" required maxlength="30"></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+        <button>Sign in</button>
+      </form>
+      <a id="loginRegister" class="text-link" href="#register" hidden>Create a student account</a>
+      <a class="text-link" href="#tracking">Track a complaint</a>
+    </div>
+    <div id="admin" class="auth-card" hidden>
+      <nav class="login-switch" aria-label="Sign-in type">
+        <a href="#login">Student</a><a href="#staff">Staff</a><a href="#admin" aria-current="page">Admin</a>
+      </nav>
+      <span class="brand-mark auth-mark" aria-hidden="true"></span>
+      <h2>Admin sign in</h2>
+      <p>Manage meal windows and review escalated complaints.</p>
+      <form id="adminLoginForm" method="post" action="/login">
+        <input type="hidden" name="_csrf">
+        <input type="hidden" name="portal" value="admin">
+        <label>Username<input name="username" autocomplete="username" required maxlength="30"></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+        <button>Sign in</button>
+      </form>
+    </div>
+    <div id="staff" class="auth-card" hidden>
+      <nav class="login-switch" aria-label="Sign-in type">
+        <a href="#login">Student</a><a href="#staff" aria-current="page">Staff</a><a href="#admin">Admin</a>
+      </nav>
+      <span class="brand-mark auth-mark" aria-hidden="true"></span>
+      <h2>Staff sign in</h2>
+      <p>Record attendance, publish menus, and manage inventory.</p>
+      <form id="staffLoginForm" method="post" action="/login">
+        <input type="hidden" name="_csrf">
+        <input type="hidden" name="portal" value="staff">
+        <label>Username<input name="username" autocomplete="username" required maxlength="30"></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+        <button>Sign in</button>
+      </form>
+    </div>
+    <div id="register" class="auth-card" hidden>
+      <h2>Create a student account</h2>
+      <p>Choose a username and password for your mess account.</p>
+      <form id="registerForm">
+        <label>Full name<input name="fullName" autocomplete="name" required maxlength="100"></label>
+        <label>Username<input name="username" autocomplete="username" required minlength="3" maxlength="30" pattern="[A-Za-z0-9_.]+"></label>
+        <label>Password<input name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="128"></label>
+        <label>Confirm password<input name="confirmPassword" type="password" autocomplete="new-password" required minlength="8" maxlength="128"></label>
+        <button>Create account</button>
+      </form>
+      <a class="text-link" href="#login">Already registered? Sign in</a>
+    </div>
+    <div id="recover" class="auth-card" hidden>
+      <h2>Reset your password</h2>
+      <p>Ask a mess administrator for a one-time reset code. The code expires after 15 minutes.</p>
+      <form id="resetForm">
+        <label>Username<input name="username" autocomplete="username" required maxlength="30"></label>
+        <label>Reset code<input name="code" autocomplete="one-time-code" required minlength="32" maxlength="32"></label>
+        <label>New password<input type="password" name="password" autocomplete="new-password" required minlength="8" maxlength="128"></label>
+        <label>Confirm password<input type="password" name="confirmPassword" autocomplete="new-password" required minlength="8" maxlength="128"></label>
+        <button>Reset password</button>
+      </form>
+      <a id="backToSignin" class="text-link" href="#login">Back to sign in</a>
+    </div>
+    <p id="authNotice" role="status" tabindex="-1" hidden></p>
+  </div>
+</div>
+<div id="desk" class="desk" hidden>
+<aside id="sidebar" class="sidebar"><a class="brand" href="#menu"><span class="brand-mark" aria-hidden="true"></span><span>GIKI Mess<small>Campus dining</small></span></a><nav id="deskNav" aria-label="Mess desk"></nav></aside>
+<div class="desk-body"><header><div><span id="deskRole"></span><h1 id="deskTitle">Mess Menu</h1></div><div id="account"></div></header>
+<main><p id="notice" role="status" tabindex="-1" hidden></p>
+<div id="accountNotices" class="account-notices" aria-live="polite" hidden></div>
+<section id="profilePanel" hidden>
+  <h2>Profile</h2>
+  <div class="student-reference-card profile-card"><span class="profile-avatar" id="profileAvatar" aria-hidden="true"></span><div><h3 id="profileName"></h3><dl id="profileDetails"></dl></div></div>
+  <div id="profileSettings" class="profile-settings" hidden>
+    <h3>Settings</h3>
+    <form id="saveProfileSettings">
+      <label>Notifications<input type="checkbox" name="notifications" role="switch"></label>
+      <label>Mess menu updates<input type="checkbox" name="menuUpdates" role="switch"></label>
+      <label id="paymentReminderSetting">Payment reminders<input type="checkbox" name="paymentReminders" role="switch"></label>
+      <label>Dark mode<input type="checkbox" name="darkMode" role="switch"></label>
+      <button>Save settings</button>
+    </form>
+    <details><summary>Change password</summary>
+      <form id="changeOwnPassword">
+        <label>Current password<input type="password" name="currentPassword" autocomplete="current-password" required maxlength="128"></label>
+        <label>New password<input type="password" name="password" autocomplete="new-password" required minlength="8" maxlength="128"></label>
+        <label>Confirm new password<input type="password" name="confirmPassword" autocomplete="new-password" required minlength="8" maxlength="128"></label>
+        <button>Change password</button>
+      </form>
+    </details>
+  </div>
+</section>
+<section id="dailyMenuPanel" hidden>
+  <h2>Mess Menu</h2>
+  <div class="actions">
+    <label>Browse by date <input id="browseMenuDay" type="date"></label>
+    <button id="refreshPublishedMenu" type="button">Refresh menu</button>
+  </div>
+  <div id="menuDays" class="menu-days"></div>
+  <button id="weeklyMenu" type="button" aria-expanded="false">See weekly menu</button>
+</section>
+<section id="draft" hidden><h2>Upload a new menu</h2><form id="create"><label>Date<input type="date" name="day" required></label><label>Meal<select name="meal"><option>BREAKFAST</option><option>LUNCH</option><option>DINNER</option></select></label><label>Dishes<input name="dishes" maxlength="500" required></label><label><input name="special" type="checkbox"> Special meal</label><button>Save draft</button></form>
+<form id="menuImport"><label>Upload a dated menu CSV<input name="file" type="file" accept=".csv,text/csv" required></label><button>Upload and publish</button><a download="mess-menu-template.csv" href="data:text/csv,day%2Cmeal%2Cdishes%0A2026-12-03%2CLUNCH%2CRice%20and%20daal%0A">CSV template</a></form>
+</section>
+<section id="menus" hidden><h2>Manage menus</h2><form id="filter"><label>Date<input name="day" type="date"></label><label>Meal<select name="meal"><option value="">All meals</option><option>BREAKFAST</option><option>LUNCH</option><option>DINNER</option></select></label><button>Find menus</button></form><div id="menuList"></div></section>
 <section id="scanPanel" hidden><h2>Mess In/Out terminal</h2><form id="terminalScan"><label>Simulated reader<select name="device"><option>RFID</option><option>BIOMETRIC</option></select></label><label>Credential ID<input name="credential" required autocomplete="off"></label><button>Record scan</button></form><output id="scanResult"></output></section>
-<section id="attendancePanel" hidden><h2>My attendance</h2><button id="refreshAttendance">Refresh attendance</button><div id="visitList"></div></section>
-<section id="issuePanel" hidden><h2>Issue a monthly bill</h2><form id="issueBill"><label>Student username<input name="username" required></label><label>Billing month<input name="period" type="month" required></label><button>Issue bill</button></form><output id="issuedBill"></output></section>
-<section id="billsPanel" hidden><h2>My bills</h2><button id="refreshBills">Refresh bills</button><div id="billList"></div></section>
+<section id="attendancePanel" hidden>
+  <h2>My attendance</h2>
+  <div class="attendance-summary">
+    <p id="attendanceMonth" class="attendance-month"></p>
+    <section>
+      <h3>Breakfast · PKR 270 per day</h3>
+      <p>7–9 a.m. · Resets daily</p>
+      <p id="breakfastStatus" role="status"></p>
+      <div class="attendance-state"><span aria-hidden="true">OUT</span><button id="breakfastSwitch" class="attendance-switch" type="button" role="switch" aria-checked="false" aria-label="Breakfast attendance" aria-describedby="breakfastStatus"></button><span aria-hidden="true">IN</span></div>
+    </section>
+    <section>
+      <h3>Lunch &amp; Dinner · PKR 600 per day</h3>
+      <p>Switch IN from 8 p.m. to 10 a.m. · Stays IN until you switch OUT</p>
+      <p id="lunchDinnerStatus" role="status"></p>
+      <div class="attendance-state"><span aria-hidden="true">OUT</span><button id="lunchDinnerSwitch" class="attendance-switch" type="button" role="switch" aria-checked="false" aria-label="Lunch and dinner attendance" aria-describedby="lunchDinnerStatus"></button><span aria-hidden="true">IN</span></div>
+    </section>
+    <h3>Last seven days</h3><ul id="attendanceDays" class="attendance-days"></ul>
+    <p class="attendance-total">Meal groups attended this month <strong id="attendanceTotal"></strong></p>
+  </div>
+  <button id="refreshAttendance">Refresh attendance</button>
+  <details><summary>Recent scans</summary><div id="visitList"></div></details>
+</section>
+<section id="rosterPanel" hidden>
+  <h2>Daily student attendance</h2>
+  <form id="rosterFilter"><label>Date<input type="date" name="day" required></label><label><input name="allStudents" type="checkbox"> Show all registered students</label><button>Refresh list</button></form>
+  <p id="rosterCount" role="status"></p>
+  <div id="rosterTable" class="table-scroll" hidden><table><thead><tr><th scope="col">Student</th><th scope="col">Username</th><th scope="col">Breakfast</th><th scope="col">Lunch &amp; Dinner</th><th scope="col">Last meal</th><th scope="col">Last scan</th><th scope="col">Meal groups</th></tr></thead><tbody id="rosterRows"></tbody></table></div>
+</section>
+<section id="rulesPanel" hidden><h2>Rules / FAQs</h2><div class="student-reference-card">
+  <h3>Mess In / Out</h3><p>Breakfast resets daily. Switch IN or OUT from 7 to 9 a.m. Pakistan time.</p>
+  <p>Switch Lunch &amp; Dinner IN between 8 p.m. and 10 a.m. It stays IN until you switch OUT.</p>
+  <h3>Serving times</h3><p>Breakfast 7–9 a.m. · Lunch 12:30–2 p.m. · Dinner 7–9 p.m.</p>
+  <h3>Entry and conduct</h3><p>Show your mess or student ID card. Entry is limited to authorised diners.</p>
+  <p>Keep the dining area clean, avoid wasting food, and return utensils after eating.</p>
+</div></section>
+<section id="adminBillsPanel" hidden>
+<h2>Daily student charges</h2>
+<form id="dailyBillFilter"><label>Date<input name="day" type="date" required></label><button>View daily charges</button></form>
+<div class="table-scroll"><table><thead><tr><th scope="col">Student</th><th scope="col">Username</th><th scope="col">Breakfast</th><th scope="col">Lunch &amp; Dinner</th><th scope="col">Total</th></tr></thead><tbody id="dailyBillRows"></tbody></table></div>
+<h2>Monthly student bills</h2><form id="adminBillFilter"><label>Billing month<input name="period" type="month" required></label><button>View bills</button></form>
+  <div id="adminBillsTable" class="table-scroll" hidden><table><thead><tr><th scope="col">Student</th><th scope="col">Username</th><th scope="col">Registration</th><th scope="col">Bill</th><th scope="col">Amount due</th><th scope="col">Due date</th><th scope="col">Status</th></tr></thead><tbody id="adminBillRows"></tbody></table></div>
+  <p id="adminBillsEmpty" hidden>No students are registered.</p>
+</section>
+<section id="issuePanel" hidden><h2>Add a bill</h2><form id="issueBill"><label>Student username<input name="username" required></label><label>Billing month<input name="period" type="month" required></label><label>Registration number for a first bill<input name="registrationNumber" pattern="20[0-9]{5}" inputmode="numeric" maxlength="7"></label><button>Issue bill</button></form><output id="issuedBill"></output></section>
+<section id="billsPanel" hidden>
+  <h2>Mess Bill</h2>
+  <form id="weeklyBillFilter"><label>Week containing<input name="day" type="date" required></label><button>View week</button></form>
+  <article class="student-reference-card weekly-bill">
+    <h3 id="weeklyBillPeriod"></h3>
+    <div class="table-scroll"><table><thead><tr><th scope="col">Day</th><th scope="col">Breakfast</th><th scope="col">Lunch &amp; Dinner</th><th scope="col">Total</th></tr></thead><tbody id="weeklyBillRows"></tbody></table></div>
+    <p id="weeklyBillTotal"></p>
+  </article>
+  <h3>Monthly bills</h3><p>Download and payment are available after the billing month ends.</p>
+  <button id="refreshBills">Refresh bills</button><div id="billList" class="student-bills"></div>
+</section>
 <section id="inventoryPanel" hidden><h2>Ingredient inventory</h2><form id="addIngredient"><label>Ingredient<input name="name" maxlength="80" required></label><label>Capacity (g)<input name="capacityGrams" type="number" min="1" required></label><label>Current stock (g)<input name="stockGrams" type="number" min="0" required></label><label>Breakfast per serving (g)<input name="breakfastGrams" type="number" min="0" required value="0"></label><label>Lunch per serving (g)<input name="lunchGrams" type="number" min="0" required value="0"></label><label>Dinner per serving (g)<input name="dinnerGrams" type="number" min="0" required value="0"></label><button>Add ingredient</button></form><button id="refreshInventory">Refresh inventory</button><div id="inventoryList"></div><h3>Low-stock alerts</h3><div id="inventoryAlerts"></div></section>
 <section id="mealWindowsPanel" hidden><h2>Meal scan windows</h2><form id="mealWindows"></form></section>
-<section id="submitPanel" hidden><h2>Anonymous feedback</h2><form id="submitCase"><label>Type<select name="kind"><option>COMPLAINT</option><option>FEEDBACK</option></select></label><label>Message<textarea name="body" maxlength="2000" required></textarea></label><button>Submit anonymously</button></form><output id="receipt"></output></section>
-<section><h2>Track a submission</h2><form id="track"><label>Private tracking reference<input name="ref" required autocomplete="off"></label><button>Check status</button></form><output id="progress"></output></section>
+<section id="accountRecoveryPanel" hidden><h2>Issue a reset code</h2><p>Confirm the account holder’s identity before sharing the code privately.</p><form id="issueResetCode"><label>Account username<input name="username" required maxlength="30"></label><button>Generate code</button></form><output id="issuedResetCode"></output></section>
+<section id="submitPanel" hidden><h2>Complaints</h2><form id="submitCase"><label>Type<select name="kind"><option>COMPLAINT</option><option>FEEDBACK</option></select></label><label>Message<textarea name="body" maxlength="2000" required></textarea></label><button>Submit anonymously</button></form><output id="receipt"></output></section>
+<section id="trackingPanel"><h2>Track a submission</h2><form id="track"><label>Private tracking reference<input name="ref" required autocomplete="off"></label><button>Check status</button></form><output id="progress" aria-live="polite"></output></section>
 <section id="queue" hidden><h2 id="caseTitle">Complaint and feedback queue</h2><button id="refreshCases">Refresh cases</button><div id="caseList"></div></section>
-<section id="fixtures" hidden><h2>Demo fixtures</h2><form id="fixture"><label>Simulated producer<select name="kind"><option>BILL</option><option>DUE</option><option>OVERDUE</option><option>ANNOUNCEMENT</option></select></label><button>Send fixture</button></form><form id="replay"><label>Delivered event ID<input name="id" required></label><button>Replay delivery</button></form></section>
-</main></body></html>
+</main></div></div></body></html>

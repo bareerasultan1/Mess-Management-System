@@ -29,8 +29,9 @@ public class PostgresBillRepository implements IBillRepository {
 
     private static final String UPSERT = """
         INSERT INTO bills (bill_id, student_id, month, year, due_date, base_paisa, rebate_paisa,
-                           fine_paisa, discount_paisa, net_paisa, status)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                           fine_paisa, discount_paisa, net_paisa, status,
+                           project_topi_paisa, internet_paisa, service_paisa, gas_paisa)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT (bill_id) DO UPDATE SET
             due_date = EXCLUDED.due_date,
             base_paisa = EXCLUDED.base_paisa,
@@ -38,7 +39,11 @@ public class PostgresBillRepository implements IBillRepository {
             fine_paisa = EXCLUDED.fine_paisa,
             discount_paisa = EXCLUDED.discount_paisa,
             net_paisa = EXCLUDED.net_paisa,
-            status = EXCLUDED.status
+            status = EXCLUDED.status,
+            project_topi_paisa = EXCLUDED.project_topi_paisa,
+            internet_paisa = EXCLUDED.internet_paisa,
+            service_paisa = EXCLUDED.service_paisa,
+            gas_paisa = EXCLUDED.gas_paisa
         """;
 
     private final PostgresDatabase db;
@@ -73,6 +78,11 @@ public class PostgresBillRepository implements IBillRepository {
                         ps.setLong(9, bill.getDiscountAmount().paisa());
                         ps.setLong(10, net.paisa());
                         ps.setString(11, status.name());
+                        var charges = bill.getMonthlyCharges();
+                        ps.setLong(12, charges.projectTopi().paisa());
+                        ps.setLong(13, charges.internet().paisa());
+                        ps.setLong(14, charges.service().paisa());
+                        ps.setLong(15, charges.gas().paisa());
                         ps.executeUpdate();
                     }
                     replaceItems(c, bill);
@@ -130,7 +140,10 @@ public class PostgresBillRepository implements IBillRepository {
                             Money.ofPaisa(rs.getLong("discount_paisa")),
                             Money.ofPaisa(rs.getLong("net_paisa")),
                             PaymentStatus.valueOf(rs.getString("status")),
-                            loadItems(c, billId));
+                            loadItems(c, billId),
+                            new Bill.MonthlyCharges(Money.ofPaisa(rs.getLong("project_topi_paisa")),
+                                Money.ofPaisa(rs.getLong("internet_paisa")), Money.ofPaisa(rs.getLong("service_paisa")),
+                                Money.ofPaisa(rs.getLong("gas_paisa"))));
                         Bill existing = cache.putIfAbsent(billId, loaded);
                         return Optional.of(existing != null ? existing : loaded);
                     }

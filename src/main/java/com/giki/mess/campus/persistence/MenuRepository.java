@@ -21,6 +21,28 @@ public class MenuRepository {
     public Optional<Menu> publish(UUID id,long version) {
         return db.sql(Queries.PUBLISH_MENU).params(id,version).query(Menu.class).optional();
     }
+    public Optional<Menu> upsertPublished(UUID id, LocalDate day, String meal, String dishes, boolean special) {
+        return db.sql("""
+            insert into campus_menu(id,day,meal,dishes,special,published) values (?,?,?,?,?,true)
+            on conflict (day,meal) do update set
+                dishes=excluded.dishes, special=excluded.special, published=true, version=campus_menu.version+1
+            where not campus_menu.published or campus_menu.dishes is distinct from excluded.dishes
+                or campus_menu.special is distinct from excluded.special
+            returning *
+            """).params(id,day,meal,dishes,special).query(Menu.class).optional();
+    }
+
+    public List<Menu> effectiveMenu(LocalDate day, String meal, int offset) {
+        return db.sql("""
+            select distinct on (meal) * from campus_menu
+            where published and day<=:day
+              and extract(isodow from day)=extract(isodow from cast(:day as date))
+              and (cast(:meal as varchar) is null or meal=:meal)
+            order by meal, day desc limit 20 offset :offset
+            """).param("day",day).param("meal",meal,java.sql.Types.VARCHAR).param("offset",offset)
+            .query(Menu.class).list();
+    }
+
     public List<Menu> list(LocalDate day,String meal,boolean staff,int offset) {
         var query=new StringBuilder("select * from campus_menu where true");
         if (!staff) query.append(" and published");

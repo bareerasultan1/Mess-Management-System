@@ -75,15 +75,20 @@ public class BillingServiceImpl implements BillingService {
         String billId = "BILL-" + studentId + "-" + year + "-" + month;
         List<BillItem> items = new ArrayList<>();
         Set<LocalDate> daysWithMeals = new HashSet<>();
+        Set<LocalDate> lunchDinnerDays = new HashSet<>();
         Money base = Money.ZERO;
         for (MealRecord meal : attendance.mealsFor(studentId, month, year)) {
+            if (tariff.usesCampusMonthlyPlan() && meal.mealType() != MealType.BREAKFAST
+                    && !lunchDinnerDays.add(meal.scanTime().toLocalDate())) {
+                continue;
+            }
             daysWithMeals.add(meal.scanTime().toLocalDate());
             Money rate = strategy.rateFor(meal.mealType());
             items.add(new BillItem(meal.eventId(), billId, studentId,
                 meal.scanTime(), meal.mealType(), rate));
             base = base.plus(rate);
         }
-        if (items.isEmpty()) {
+        if (items.isEmpty() && !tariff.usesCampusMonthlyPlan()) {
             base = tariff.administrativeCharge();   // minimal charge when no meals were eaten
         }
 
@@ -99,8 +104,15 @@ public class BillingServiceImpl implements BillingService {
             fine = mealCostAfterRebate.minus(discount).percent(tariff.lateFinePercent());
         }
 
+        var charges = Bill.MonthlyCharges.NONE;
+        if (tariff.usesCampusMonthlyPlan()) {
+            Money projectTopi = Money.pkr(25);
+            Money internet = Money.pkr(700);
+            Money percentageBase = mealCostAfterRebate.minus(discount).floorAtZero().plus(projectTopi).plus(internet);
+            charges = new Bill.MonthlyCharges(projectTopi,internet,percentageBase.percent(2),percentageBase.percent(2));
+        }
         Bill bill = new Bill(billId, studentId, month, year, dueDate,
-            base, rebate, fine, discount, items);
+            base, rebate, fine, discount, items, charges);
         applyBillToLedger(ledger, bill, existing);
         return bills.save(bill);
     }

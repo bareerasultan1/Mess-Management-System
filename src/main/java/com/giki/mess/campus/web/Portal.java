@@ -4,6 +4,7 @@ import com.giki.mess.campus.menu.Menus;
 import com.giki.mess.campus.alerts.Inbox;
 import com.giki.mess.campus.feedback.Feedback;
 import java.security.Principal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.*;
 import org.springframework.core.env.Environment;
@@ -19,8 +20,9 @@ class Portal {
     private final Inbox inbox;
     private final Feedback cases;
     private final Environment env;
-    Portal(Menus menus, Inbox inbox, Feedback cases, Environment env) {
-        this.menus=menus; this.inbox=inbox; this.cases=cases; this.env=env;
+    private final Clock clock;
+    Portal(Menus menus, Inbox inbox, Feedback cases, Environment env, Clock clock) {
+        this.menus=menus; this.inbox=inbox; this.cases=cases; this.env=env; this.clock=clock;
     }
     record Draft(LocalDate day,String meal,String dishes,boolean special) {}
     record Edit(Long version,String dishes,boolean special) {}
@@ -33,27 +35,31 @@ class Portal {
         if (auth instanceof org.springframework.security.authentication.AnonymousAuthenticationToken) auth=null;
         return Map.of("name",auth==null?"":auth.getName(),"roles",auth==null?List.of():auth.getAuthorities().stream()
             .map(r->r.getAuthority()).toList(),"csrf",token.getToken(),"demo",env.acceptsProfiles(Profiles.of("demo")),
-            "integrated",env.acceptsProfiles(Profiles.of("integrated")));
+            "integrated",env.acceptsProfiles(Profiles.of("integrated")), "today",LocalDate.now(clock));
     }
-    @GetMapping("/student/menus") List<Menus.Menu> browse(@RequestParam(required=false) LocalDate day,
+    @GetMapping({"/student/menus","/staff/menus/published"}) List<Menus.Menu> browse(@RequestParam(required=false) LocalDate day,
             @RequestParam(required=false) String meal,@RequestParam(defaultValue="0") int page) {
         return menus.list(day,meal,false,page);
     }
-    @GetMapping("/staff/menus") List<Menus.Menu> manage(@RequestParam(required=false) LocalDate day,
+    @GetMapping({"/staff/menus","/admin/menus"}) List<Menus.Menu> manage(@RequestParam(required=false) LocalDate day,
             @RequestParam(required=false) String meal,@RequestParam(defaultValue="0") int page) {
         return menus.list(day,meal,true,page);
     }
-    @PostMapping("/staff/menus") Map<String,UUID> create(@RequestBody Draft form) {
+    @PostMapping({"/staff/menus","/admin/menus"}) Map<String,UUID> create(@RequestBody Draft form) {
         return Map.of("id",menus.create(form.day(),form.meal(),form.dishes(),form.special()));
+    }
+    @PostMapping({"/staff/menus/import","/admin/menus/import"})
+    Map<String,Integer> importMenu(@RequestBody List<Menus.Draft> rows) {
+        return Map.of("published",menus.importPublished(rows));
     }
     private long version(Long value) {
         if (value == null || value<0) throw new IllegalArgumentException("Supply the displayed menu version.");
         return value;
     }
-    @PutMapping("/staff/menus/{id}") void edit(@PathVariable UUID id,@RequestBody Edit form) {
+    @PutMapping({"/staff/menus/{id}","/admin/menus/{id}"}) void edit(@PathVariable UUID id,@RequestBody Edit form) {
         menus.edit(id,version(form.version()),form.dishes(),form.special());
     }
-    @PostMapping("/staff/menus/{id}/publish") Map<String,UUID> publish(@PathVariable UUID id,@RequestBody Revision form) {
+    @PostMapping({"/staff/menus/{id}/publish","/admin/menus/{id}/publish"}) Map<String,UUID> publish(@PathVariable UUID id,@RequestBody Revision form) {
         return Map.of("event",menus.publish(id,version(form.version())));
     }
     @GetMapping("/student/inbox") List<Inbox.Item> inbox(Principal me,@RequestParam(defaultValue="0") int page) {
@@ -66,7 +72,7 @@ class Portal {
         return cases.track(form.ref());
     }
     @PostMapping("/student/ratings") void rate(@RequestBody Rating form) { cases.rate(form.menu(),form.score()); }
-    @GetMapping("/staff/cases") List<Feedback.StaffCase> cases(@RequestParam(defaultValue="0") int page) { return cases.list(false,page); }
-    @PatchMapping("/staff/cases/{id}") void move(@PathVariable UUID id,@RequestBody Move form) { cases.move(id,form.from(),form.to()); }
+    @GetMapping({"/staff/cases","/admin/cases"}) List<Feedback.StaffCase> cases(@RequestParam(defaultValue="0") int page) { return cases.list(false,page); }
+    @PatchMapping({"/staff/cases/{id}","/admin/cases/{id}"}) void move(@PathVariable UUID id,@RequestBody Move form) { cases.move(id,form.from(),form.to()); }
     @GetMapping("/admin/escalations") List<Feedback.StaffCase> escalations(@RequestParam(defaultValue="0") int page) { return cases.list(true,page); }
 }
