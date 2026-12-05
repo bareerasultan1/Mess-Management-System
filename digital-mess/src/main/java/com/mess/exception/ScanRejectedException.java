@@ -10,7 +10,8 @@ public class ScanRejectedException extends MessException {
         OUT_OF_ORDER_SCAN,
         DUPLICATE_SCAN,
         OUTSIDE_MEAL_WINDOW,
-        ALREADY_ENTERED_FOR_MEAL
+        ALREADY_ENTERED_FOR_MEAL,
+        STATUS_CHANGED
     }
 
     private final Reason reason;

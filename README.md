@@ -66,7 +66,7 @@ The Attendance module (Bareera) plugs in through `AttendanceDataSource` and `Att
 ## Campus portal
 
 
-The [campus walkthrough](docs/m2/RUNBOOK.md) covers menus, the inbox, feedback, complaints, and ratings. The [M2 evidence record](docs/m2/MILESTONE-2.md) maps that module's implementation to the original requirements. Use the integrated setup below to run those features with the shared account, attendance, and billing modules.
+The [campus walkthrough](docs/m2/RUNBOOK.md) covers menus, notification banners, feedback, complaints, and ratings. The [M2 evidence record](docs/m2/MILESTONE-2.md) maps that module's implementation to the original requirements. Use the integrated setup below to run those features with the shared account, attendance, and billing modules.
 
 ## Integrated semester demo
 
@@ -76,12 +76,12 @@ On Windows with PostgreSQL 17 installed, run `pwsh -File scripts/demo.ps1 -Actio
 
 1. Open http://127.0.0.1:8080 and sign in as `staff`. Add an ingredient with capacity 1,000 g, current stock 200 g, and a 60 g portion for the active meal.
 2. During the configured Karachi meal window scan RFID `04A3B2C1`. Repeat immediately to see the duplicate rejection. After six seconds scan again for OUT. Refresh inventory to see one deduction and the below-15% alert.
-3. Issue the current month's bill for `student`. Repeating issuance updates the same bill and preserves one issuance notification.
-4. Sign in as `student` in another browser session. Check attendance, the bill and the inbox. Use the demo JazzCash button to settle the bill and stop pending reminders.
-5. Use the same staff and student sessions to publish a menu, submit a complaint and view its status. The admin account can update meal windows and review eligible escalations.
+3. Sign in as Admin and open **Bill** to see daily charges by student. Select a closed month to issue a finalized bill for student.
+4. Sign in as `student` in another browser session. Check attendance, the weekly bill preview and the notification banner. Use the simulated JazzCash button on a finalized monthly bill to settle it.
+5. Use the same staff and student sessions to publish a menu, submit a complaint and view its status. The admin account can update meal windows and review and update complaints.
 
 For a manually managed PostgreSQL database, set `MESS_DB_URL`, `MESS_DB_USER`, and `MESS_DB_PASSWORD`. Build the attendance and billing projects with `mvn -f digital-mess/pom.xml install` and `mvn -f billing-payment/pom.xml install`, then run the portal with `SPRING_PROFILES_ACTIVE=integrated`. Use `demo,integrated` and set `MESS_DEMO_PASSWORD` only for a disposable demo. In a non-demo setup, provision accounts through the trusted attendance account service and populate `campus_billing_student` with each billable user's existing registration number. Registered absences are currently outside the integrated data source. Credentials and payment gateways are simulated. Complaint tracking and ratings retain the campus module's anonymous design.
 
 Run all three PostgreSQL-backed suites and the combined coverage check with `pwsh -File scripts/demo.ps1 -Action Verify` and Python 3 available on PATH. For a manually managed test database, set `MESS_TEST_DB_URL`, `MESS_DB_USER`, and `MESS_DB_PASSWORD`, install both modules with Maven, run `mvn clean verify` from the root, and run `python scripts/core-coverage.py`.
 
-The [Milestone 3 report](docs/MILESTONE-3.md) describes the final system and demo. The [verification evidence](docs/MILESTONE-3-EVIDENCE.md) records test results, coverage, and commit history.
+The [feature and PostgreSQL walkthrough](docs/walkthrough/README.md) explains the code layout and database demo. The [Milestone 3 report](docs/MILESTONE-3.md) describes the final system and demo. The [verification evidence](docs/MILESTONE-3-EVIDENCE.md) records test results, coverage, and commit history.

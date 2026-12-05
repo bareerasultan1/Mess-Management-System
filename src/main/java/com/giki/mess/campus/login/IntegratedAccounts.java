@@ -1,21 +1,13 @@
-package com.giki.mess.campus.web;
+package com.giki.mess.campus.login;
 
-import com.mess.adapter.BiometricDeviceAdapter;
-import com.mess.adapter.DeviceType;
-import com.mess.adapter.RawScan;
 import com.mess.domain.Role;
 import com.mess.exception.AuthenticationException;
 import com.mess.exception.ValidationException;
-import com.mess.observer.AttendanceSubject;
-import com.mess.repository.jdbc.JdbcScanLogRepository;
 import com.mess.repository.jdbc.JdbcUserRepository;
-import com.mess.service.AttendanceTracker;
 import com.mess.service.AuthService;
 import com.mess.service.PasswordHasher;
-import com.mess.service.ScanResult;
 import java.security.Principal;
 import java.time.Clock;
-import java.time.OffsetDateTime;
 import java.util.List;
 import javax.sql.DataSource;
 import org.springframework.boot.ApplicationRunner;
@@ -28,7 +20,10 @@ import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.AuthorityUtils;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.web.authentication.rememberme.JdbcTokenRepositoryImpl;
+import org.springframework.security.web.authentication.rememberme.PersistentTokenRepository;
 
 @Configuration(proxyBeanMethods = false)
 @Profile("integrated")
@@ -39,16 +34,36 @@ class IntegratedAccounts {
         return new AuthService(new JdbcUserRepository(source::getConnection), new PasswordHasher());
     }
 
+    @Bean UserDetailsService rememberedAccounts(DataSource source) {
+        var users = new JdbcUserRepository(source::getConnection);
+        return username -> users.findByUsername(username)
+                .filter(com.mess.domain.User::isActive)
+                .map(user -> org.springframework.security.core.userdetails.User.withUsername(user.getUsername())
+                        .password(user.getPasswordHash()).roles(user.getRole().name()).build())
+                .orElseThrow(() -> new UsernameNotFoundException("Account unavailable."));
+    }
+
+    @Bean PersistentTokenRepository rememberedTokens(DataSource source) {
+        var tokens = new JdbcTokenRepositoryImpl();
+        tokens.setDataSource(source);
+        return tokens;
+    }
+
     @Bean AuthenticationProvider sharedAuthentication(AuthService accounts, JdbcClient db) {
         return new AuthenticationProvider() {
             @Override public org.springframework.security.core.Authentication authenticate(
                     org.springframework.security.core.Authentication attempt) {
                 try {
                     var user = accounts.login(attempt.getName(), attempt.getCredentials().toString());
+                    if (attempt.getDetails() instanceof String portal && !user.getRole().name().equalsIgnoreCase(portal)) {
+                        throw new BadCredentialsException("Use the sign-in screen for your account type.");
+                    }
                     if (user.getRole() == Role.STUDENT) {
                         db.sql("insert into campus_student(id) values (?) on conflict do nothing")
                                 .param(user.getUsername()).update();
                     }
+                    db.sql("insert into campus_login_history(user_id,role) values (?,?)")
+                            .params(user.getId(), user.getRole().name()).update();
                     return UsernamePasswordAuthenticationToken.authenticated(user.getUsername(), null,
                             AuthorityUtils.createAuthorityList("ROLE_" + user.getRole().name()));
                 } catch (AuthenticationException | ValidationException rejected) {
@@ -60,16 +75,6 @@ class IntegratedAccounts {
                 return UsernamePasswordAuthenticationToken.class.isAssignableFrom(authentication);
             }
         };
-    }
-
-    @Bean AttendanceSubject attendanceSubject() {
-        return new AttendanceSubject();
-    }
-
-    @Bean AttendanceTracker sharedAttendance(DataSource source, AttendanceSubject subject, Clock clock, MealWindows windows) {
-        return new AttendanceTracker(new JdbcUserRepository(source::getConnection),
-                new JdbcScanLogRepository(source::getConnection), windows::mealAt, subject, clock.getZone(),
-                AttendanceTracker.DEFAULT_DEBOUNCE);
     }
 
     @Bean @Profile("demo")
@@ -94,38 +99,5 @@ class IntegratedAccounts {
                     on conflict do nothing
                     """).update();
         };
-    }
-}
-
-@RestController
-@Profile("integrated")
-class IntegratedAttendance {
-    private final AttendanceTracker attendance;
-    private final Clock clock;
-    private final JdbcClient db;
-    private final BiometricDeviceAdapter reader = new BiometricDeviceAdapter();
-
-    IntegratedAttendance(AttendanceTracker attendance, Clock clock, JdbcClient db) {
-        this.attendance = attendance;
-        this.clock = clock;
-        this.db = db;
-    }
-
-    record Scan(DeviceType device, String credential) {}
-    record Visit(OffsetDateTime scannedAt, String scanType, String mealType) {}
-
-    @PostMapping("/api/staff/attendance")
-    ScanResult scan(@RequestBody Scan scan) {
-        if (scan.device() == null) throw new ValidationException("Choose a reader type.");
-        return attendance.processScan(reader.read(new RawScan(scan.device(), scan.credential(),
-                "portal-terminal", clock.instant())));
-    }
-
-    @GetMapping("/api/student/attendance")
-    List<Visit> visits(Principal student) {
-        return db.sql("""
-                select s.scanned_at,s.scan_type,s.meal_type from scan_logs s join users u on u.id=s.user_id
-                where u.username=? order by s.scanned_at desc,s.id desc limit 20
-                """).param(student.getName()).query(Visit.class).list();
     }
 }

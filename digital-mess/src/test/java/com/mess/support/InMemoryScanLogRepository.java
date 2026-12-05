@@ -51,6 +51,13 @@ public class InMemoryScanLogRepository implements IScanLogRepository {
     }
 
     @Override
+    public synchronized Optional<ScanLog> findLastScanInGroup(long userId, boolean breakfast) {
+        return logs.stream()
+                .filter(log -> log.userId() == userId && (log.mealType() == MealType.BREAKFAST) == breakfast)
+                .max(Comparator.comparing(ScanLog::scannedAt).thenComparing(ScanLog::id));
+    }
+
+    @Override
     public boolean hasEntry(long userId, MealType mealType, LocalDate scanDate) {
         boolean result;
         synchronized (this) {

@@ -1,4 +1,4 @@
-package com.giki.mess.campus.web;
+package com.giki.mess.campus.attendance;
 
 import com.mess.domain.MealType;
 import java.time.LocalTime;

@@ -76,6 +76,20 @@ public class AttendanceTracker {
         User user = users.findByCredentialId(event.credentialId())
                 .orElseThrow(() -> new ScanRejectedException(Reason.UNKNOWN_CREDENTIAL,
                         "Card or fingerprint is not registered"));
+        return record(user,event.scannedAt(),event.deviceId(),null,null);
+    }
+
+    public ScanResult recordStudentStatus(String username, Instant at, ScanType requested) {
+        return recordStudentStatus(username, at, requested, null);
+    }
+
+    public ScanResult recordStudentStatus(String username, Instant at, ScanType requested, Boolean breakfast) {
+        User user = users.findByUsername(username)
+                .orElseThrow(() -> new ScanRejectedException(Reason.ACCOUNT_INACTIVE, "Account is unavailable"));
+        return record(user,at,"student-portal",Objects.requireNonNull(requested),breakfast);
+    }
+
+    private ScanResult record(User user, Instant at, String device, ScanType requested, Boolean breakfast) {
         if (!user.isActive()) {
             throw new ScanRejectedException(Reason.ACCOUNT_INACTIVE, "Account is inactive");
         }
@@ -83,14 +97,14 @@ public class AttendanceTracker {
             throw new ScanRejectedException(Reason.NOT_A_STUDENT, "Only students can scan into the mess");
         }
 
-        var localTime = event.scannedAt().atZone(zone);
+        var localTime = at.atZone(zone);
         Optional<MealType> currentMeal = mealAt.apply(localTime.toLocalTime());
         ReentrantLock lock = locks.computeIfAbsent(user.getId(), id -> new ReentrantLock());
         ScanLog saved;
         lock.lock();
         try {
             saved = scanLogs.withStudentLock(user.getId(),
-                    repository -> decideAndSave(repository, user, event, localTime.toLocalDate(), currentMeal));
+                    repository -> decideAndSave(repository, user, at, device, localTime.toLocalDate(), currentMeal, requested, breakfast));
         } finally {
             lock.unlock();
         }
@@ -101,32 +115,43 @@ public class AttendanceTracker {
         return new ScanResult(saved.scanType(), saved.mealType(), user.getFullName(), saved.scannedAt());
     }
 
-    private ScanLog decideAndSave(IScanLogRepository scanLogs, User user, ScanEvent event,
-                                  LocalDate today, Optional<MealType> currentMeal) {
+    private ScanLog decideAndSave(IScanLogRepository scanLogs, User user, Instant at, String device,
+                                  LocalDate today, Optional<MealType> currentMeal, ScanType requested, Boolean breakfast) {
         Optional<ScanLog> last = scanLogs.findLastScan(user.getId());
 
-        last.ifPresent(scan -> validateScanTime(scan.scannedAt(), event.scannedAt()));
+        last.ifPresent(scan -> validateScanTime(scan.scannedAt(), at));
+
+        if (breakfast != null) {
+            last = scanLogs.findLastScanInGroup(user.getId(), breakfast);
+            currentMeal = currentMeal.filter(meal -> (meal == MealType.BREAKFAST) == breakfast);
+        }
 
         ScanType type;
         MealType meal;
         if (last.isPresent() && last.get().scanType() == ScanType.IN && last.get().scanDate().equals(today)
-                && (currentMeal.isEmpty() || currentMeal.get() == last.get().mealType())) {
+                && (breakfast != null || currentMeal.isEmpty() || currentMeal.get() == last.get().mealType())) {
             type = ScanType.OUT;
             meal = last.get().mealType();
         } else {
             type = ScanType.IN;
+            if (requested == ScanType.OUT) {
+                throw new ScanRejectedException(Reason.STATUS_CHANGED, "You are already OUT. Refresh your attendance.");
+            }
             meal = currentMeal
                     .orElseThrow(() -> new ScanRejectedException(Reason.OUTSIDE_MEAL_WINDOW,
-                            "Mess is not serving a meal right now"));
+                            "The selected meal is outside its serving hours"));
             if (scanLogs.hasEntry(user.getId(), meal, today)) {
                 throw new ScanRejectedException(Reason.ALREADY_ENTERED_FOR_MEAL,
                         "Already entered for " + meal + " today");
             }
         }
+        if (requested != null && requested != type) {
+            throw new ScanRejectedException(Reason.STATUS_CHANGED, "You are already IN. Refresh your attendance.");
+        }
 
         try {
             return scanLogs.save(new ScanLog(null, user.getId(), type, meal,
-                    event.scannedAt(), today, event.deviceId()));
+                    at, today, device));
         } catch (DuplicateEntryException e) {
             throw new ScanRejectedException(Reason.ALREADY_ENTERED_FOR_MEAL,
                     "Already entered for " + meal + " today");

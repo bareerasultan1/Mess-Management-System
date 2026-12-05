@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class Menus {
     public record Menu(UUID id, LocalDate day, String meal, String dishes, boolean special, boolean published, long version) {}
+    public record Draft(LocalDate day, String meal, String dishes, boolean special) {}
     private final MenuRepository store;
     private final EventPublisher events;
     private final Clock clock;
@@ -25,6 +26,27 @@ public class Menus {
         UUID id = UUID.randomUUID();
         store.insert(id,day,Rules.meal(meal),Rules.text(dishes,500),special);
         return id;
+    }
+    @Transactional
+    public int importPublished(List<Draft> rows) {
+        if (rows == null || rows.isEmpty() || rows.size() > 90 || rows.stream().anyMatch(Objects::isNull)) {
+            throw new IllegalArgumentException("Submit between 1 and 90 dated menu rows.");
+        }
+        record Slot(LocalDate day, String meal) {}
+        var menu = new TreeMap<Slot,Draft>(Comparator.comparing(Slot::day).thenComparing(Slot::meal));
+        for (Draft row : rows) {
+            if (row.day() == null) throw new IllegalArgumentException("Each CSV row needs a date.");
+            var slot = new Slot(row.day(), Rules.meal(row.meal()));
+            var item = new Draft(slot.day(), slot.meal(), Rules.text(row.dishes(),500), row.special());
+            if (menu.putIfAbsent(slot,item) != null) {
+                throw new IllegalArgumentException("Duplicate meal for " + slot.day() + ": " + slot.meal());
+            }
+        }
+        for (Draft item : menu.values()) {
+            store.upsertPublished(UUID.randomUUID(),item.day(),item.meal(),item.dishes(),item.special())
+                .ifPresent(this::announce);
+        }
+        return menu.size();
     }
     @Transactional
     public void edit(UUID id, long version, String dishes, boolean special) {
@@ -43,6 +65,9 @@ public class Menus {
         return id;
     }
     public List<Menu> list(LocalDate day, String meal, boolean staff, int page) {
-        return store.list(day,meal == null ? null : Rules.meal(meal),staff,Rules.offset(page));
+        String mealType = meal == null ? null : Rules.meal(meal);
+        int offset = Rules.offset(page);
+        if (!staff && day != null) return store.effectiveMenu(day,mealType,offset);
+        return store.list(day,mealType,staff,offset);
     }
 }

@@ -19,6 +19,8 @@ public interface IScanLogRepository {
 
     Optional<ScanLog> findLastScan(long userId);
 
+    Optional<ScanLog> findLastScanInGroup(long userId, boolean breakfast);
+
     /** True if the student already has an IN scan for this meal on this mess date. */
     boolean hasEntry(long userId, MealType mealType, LocalDate scanDate);
 }

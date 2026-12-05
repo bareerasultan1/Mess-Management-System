@@ -19,6 +19,7 @@ public final class TariffConfiguration {
     private final int maxRebateDays;
     private final int lateFinePercent;
     private final Money administrativeCharge;
+    private final boolean campusMonthlyPlan;
 
     /**
      * Creates a tariff, rejecting missing rates or impossible rule values.
@@ -26,6 +27,12 @@ public final class TariffConfiguration {
     public TariffConfiguration(Map<MealType, Money> mealRates, int dueDayOfNextMonth,
                                int absenceThresholdDays, int rebatePercent, int maxRebateDays,
                                int lateFinePercent, Money administrativeCharge) {
+        this(mealRates,dueDayOfNextMonth,absenceThresholdDays,rebatePercent,maxRebateDays,lateFinePercent,administrativeCharge,false);
+    }
+
+    private TariffConfiguration(Map<MealType, Money> mealRates, int dueDayOfNextMonth,
+                                int absenceThresholdDays, int rebatePercent, int maxRebateDays,
+                                int lateFinePercent, Money administrativeCharge, boolean campusMonthlyPlan) {
         if (mealRates == null || mealRates.size() != MealType.values().length) {
             throw new InvalidTariffException("A rate is required for every meal type");
         }
@@ -47,6 +54,7 @@ public final class TariffConfiguration {
         this.maxRebateDays = maxRebateDays;
         this.mealRates = new EnumMap<>(mealRates);
         this.dueDayOfNextMonth = dueDayOfNextMonth;
+        this.campusMonthlyPlan = campusMonthlyPlan;
     }
 
 
@@ -68,6 +76,14 @@ public final class TariffConfiguration {
     public Money rateFor(MealType type) {
         return mealRates.get(type);
     }
+
+    public static TariffConfiguration campusMonthlyPlan() {
+        return new TariffConfiguration(Map.of(MealType.BREAKFAST,Money.pkr(270),
+                MealType.LUNCH,Money.pkr(600),MealType.DINNER,Money.pkr(600)),
+                10,3,0,0,0,Money.pkr(100),true);
+    }
+
+    public boolean usesCampusMonthlyPlan() { return campusMonthlyPlan; }
 
     /** Minimum consecutive registered absence days before a rebate is given (default 3). */
     public int absenceThresholdDays() {

@@ -84,8 +84,17 @@ public class JdbcScanLogRepository implements IScanLogRepository {
 
     @Override
     public Optional<ScanLog> findLastScan(long userId) {
+        return findLastScan(userId, "");
+    }
+
+    @Override
+    public Optional<ScanLog> findLastScanInGroup(long userId, boolean breakfast) {
+        return findLastScan(userId, breakfast ? " AND meal_type = 'BREAKFAST'" : " AND meal_type <> 'BREAKFAST'");
+    }
+
+    private Optional<ScanLog> findLastScan(long userId, String groupFilter) {
         String sql = "SELECT id, user_id, scan_type, meal_type, scanned_at, scan_date, device_id "
-                + "FROM scan_logs WHERE user_id = ? ORDER BY scanned_at DESC, id DESC LIMIT 1";
+                + "FROM scan_logs WHERE user_id = ?" + groupFilter + " ORDER BY scanned_at DESC, id DESC LIMIT 1";
         try (Connection c = transaction == null ? connections.getConnection() : null;
              PreparedStatement ps = prepare(c, sql)) {
             ps.setLong(1, userId);
