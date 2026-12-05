@@ -85,3 +85,41 @@ For a manually managed PostgreSQL database, set `MESS_DB_URL`, `MESS_DB_USER`, a
 Run all three PostgreSQL-backed suites and the combined coverage check with `pwsh -File scripts/demo.ps1 -Action Verify` and Python 3 available on PATH. For a manually managed test database, set `MESS_TEST_DB_URL`, `MESS_DB_USER`, and `MESS_DB_PASSWORD`, install both modules with Maven, run `mvn clean verify` from the root, and run `python scripts/core-coverage.py`.
 
 The [feature and PostgreSQL walkthrough](docs/walkthrough/README.md) explains the code layout and database demo. The [Milestone 3 report](docs/MILESTONE-3.md) describes the final system and demo. The [verification evidence](docs/MILESTONE-3-EVIDENCE.md) records test results, coverage, and commit history.
+
+### Login and Account Management
+
+- The system provides separate sign-in screens for **Students, Staff, and Admins**, with access based on each account’s role.
+- Students can register, and all three roles can manage their profile settings and change their own password.
+- Spring Security enforces role permissions. PostgreSQL stores account details, password hashes, profile preferences, and successful sign-in records.
+
+[Login source code](src/main/java/com/giki/mess/campus/login) · [Login walkthrough](docs/walkthrough/01-login/README.md)
+
+### Attendance and Mess In/Out
+
+| Meal option | How it works | Daily charge |
+| --- | --- | ---: |
+| **Breakfast** | Students can switch IN or OUT from **7:00 to 9:00 a.m.** Pakistan time. Breakfast status resets daily. | PKR 270 on days marked IN |
+| **Lunch & Dinner** | Students can switch IN overnight from **8:00 p.m. to 10:00 a.m.** Pakistan time. The status stays IN across days until they switch OUT. | PKR 600 per enrolled day, including the day they switch OUT |
+
+Staff can record physical attendance through the demo RFID or biometric reader. Staff and admins can view the daily student roster. PostgreSQL uses a student-row lock when updating participation and allows only one open Lunch & Dinner enrollment per student.
+
+[Attendance source code](src/main/java/com/giki/mess/campus/attendance) · [Attendance walkthrough](docs/walkthrough/02-attendance/README.md)
+
+## Portal Features
+
+| Feature | What it does |
+| --- | --- |
+| [Mess Menu](docs/walkthrough/03-menu/README.md) | Admins and staff can publish a dated menu CSV immediately. Students and staff can browse the daily menu or a Monday–Sunday table. Missing meals reuse the latest published entry for the same weekday and meal. |
+| [Notifications](docs/walkthrough/04-notifications/README.md) | Published menu changes appear as dismissible banners for students, staff, and admins. Users can manage menu alerts in Profile, and students can control payment reminders. |
+| [Billing and Payments](docs/walkthrough/06-billing/README.md) | Admins can view daily meal charges by student. Students can preview weekly charges, then download finalized monthly bills or use simulated payment after the month closes. |
+| [Complaints](docs/walkthrough/07-operations/README.md) | Students can submit anonymous complaints and track their progress with a private reference. Staff and admins can update the status. |
+| [Inventory](docs/walkthrough/07-operations/README.md) | Staff can manage ingredient stock, view estimated demand, and check low-stock alerts. |
+| [PostgreSQL Database](docs/walkthrough/05-database/README.md) | PostgreSQL stores accounts, attendance, menus, notifications, complaints, inventory, and billing records. The walkthrough includes schema links and a read-only database demo. |
+
+## Semester Project Evidence
+
+- [Feature walkthrough and source map](docs/walkthrough/README.md)
+- [SE423 construction requirements checklist](docs/walkthrough/CONSTRUCTION.md)
+- [Milestone 2 implementation and evidence](docs/m2/MILESTONE-2.md)
+- [Milestone 3 architecture and demo](docs/MILESTONE-3.md)
+- [Milestone 3 test, coverage, and refactoring evidence](docs/MILESTONE-3-EVIDENCE.md)
