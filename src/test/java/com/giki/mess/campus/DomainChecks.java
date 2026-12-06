@@ -48,6 +48,8 @@ public final class DomainChecks {
         check(event.kind() == AlertEvent.Kind.BILL && event.recipient().equals("student"));
         rejects(() -> BillingAdapter.translate(new BillingAdapter.Notice(id,midnight,"student","PAID")));
         checkAlertAudiences(id, midnight);
+        rejects(() -> new AlertEvent(id, midnight, AlertEvent.Kind.MENU, null, "menu\0update"));
+        rejects(() -> new AlertEvent(id, midnight, AlertEvent.Kind.BILL, "student\0id", "Bill update"));
         System.out.println("PASS " + checks + " domain and translation contract checks");
     }
 
