@@ -1,0 +1,5 @@
+Invoke-WebRequest: D:\Downloads\SCaDSQAProject\mess-m3-integration\target\m3-main\scripts\demo.ps1:39
+Line |
+  39 |              Invoke-WebRequest $uri -OutFile $zip -TimeoutSec 60
+     |              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     | No such host is known.

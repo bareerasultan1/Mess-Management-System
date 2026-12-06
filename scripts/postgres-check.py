@@ -110,6 +110,30 @@ try:
     run(block)
     print("PASS recovered committed event in a fresh backend; replay: one inbox row per student")
     print("PASS stale update, rating 0/1/5/6, threshold before/at, repeat escalation, resolution and exclusions")
+    draft, rejected_event = (str(uuid.uuid4()) for _ in range(2))
+    draft_insert = (f"insert into campus_menu(id,day,meal,dishes,special) "
+                    f"values('{draft}','2026-11-19','LUNCH','Rice',false)")
+    duplicate = draft_insert.replace(draft, str(uuid.uuid4()))
+    bad_event = sql("insert_event", rejected_event, now, "MENU", "student", "Invalid broadcast", now)
+    run([path, draft_insert,
+         "do $$ begin " + duplicate + "; raise exception 'duplicate slot accepted'; "
+         "exception when unique_violation then null; end $$",
+         sql("rate_meal", str(uuid.uuid4()), 3, draft),
+         "do $$ declare published_menu campus_menu%rowtype; begin "
+         + sql("publish_menu", draft, 0) + " into strict published_menu; " + bad_event + "; "
+         "raise exception 'invalid outbox row accepted'; exception when check_violation then null; end $$",
+         expect(f"(select not published and version=0 from campus_menu where id='{draft}')",
+                "publication must roll back when the outbox rejects the event"),
+         expect(f"not exists(select from campus_event where id='{rejected_event}')", "invalid event persisted"),
+         expect(f"not exists(select from campus_rating where menu_id='{draft}')", "draft accepted a rating"),
+         expect("(select count(*)=1 from campus_menu where day='2026-11-19' and meal='LUNCH')",
+                "duplicate slot changed stored rows"),
+         sql("move_case", "IN_REVIEW", "IN_REVIEW", now, complaint, "OPEN"),
+         expect(f"(select status='RESOLVED' and resolved='{now}' from campus_case where ref='{complaint}')",
+                "stale case transition undid resolution")])
+    print("PASS M3-DB-01 duplicate slot and draft rating rejected without changing stored rows")
+    print("PASS M3-DB-02 invalid outbox row raised a check violation and rolled back menu state and version")
+    print("PASS M3-DB-03 stale complaint transition retained resolution and its timestamp")
     retry_id=str(uuid.uuid4())
     failed_insert=sql("deliver_target",retry_id,"late-fixture",now)
     retry_time="2026-11-18 00:00:01+00"

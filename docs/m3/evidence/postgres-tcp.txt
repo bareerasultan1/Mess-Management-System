@@ -1,0 +1,4 @@
+waiting for server to start.... done
+server started
+psql: error: connection to server at "127.0.0.1", port 55543 failed: Permission denied (0x0000271D/10013)
+	Is the server running on that host and accepting TCP/IP connections?

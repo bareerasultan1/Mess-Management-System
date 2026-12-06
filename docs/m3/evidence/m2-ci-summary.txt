@@ -1,0 +1,9 @@
+Campus M2 / 6815c2fb51ad864729edd4fe452c2524cda4b0f5 / run 44475235844 / job 135394058133
+Selected lines from the GitHub Actions job log
+2026-11-19T06:52:15.8354995Z [INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 6.200 s -- in com.giki.mess.campus.PortalAccessTest
+2026-11-19T06:52:15.9431406Z [INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.127 s -- in com.giki.mess.campus.MenuSliceTest
+2026-11-19T06:52:17.3124818Z [INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.358 s -- in com.giki.mess.campus.PostgresBehaviorTest
+2026-11-19T06:52:17.3233848Z [INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.017 s -- in com.giki.mess.campus.RulesTest
+2026-11-19T06:52:17.4671977Z [INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0
+2026-11-19T06:52:25.5953806Z [INFO] BUILD SUCCESS
+2026-11-19T06:52:26.7892311Z Artifact download URL: https://github.com/bareerasultan1/Mess-Management-System/actions/runs/44475235844/artifacts/14506630385

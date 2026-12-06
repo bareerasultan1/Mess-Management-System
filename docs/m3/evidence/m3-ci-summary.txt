@@ -1,0 +1,18 @@
+milestone-3 / 195417c9c8b123756e0e12112eefe2eca2a8f4cf / run 47041647924 / job 144031195994
+Selected lines from the GitHub Actions job log
+2026-12-03T05:19:27.8704950Z [INFO] Tests run: 38, Failures: 0, Errors: 0, Skipped: 0
+2026-12-03T05:19:29.0882222Z [INFO] BUILD SUCCESS
+2026-12-03T05:19:42.0710195Z [INFO] Tests run: 322, Failures: 0, Errors: 0, Skipped: 0
+2026-12-03T05:19:55.5303941Z [INFO] BUILD SUCCESS
+2026-12-03T05:20:11.4857379Z [INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 6.064 s -- in com.giki.mess.campus.PostgresBehaviorTest
+2026-12-03T05:20:11.5035707Z [INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.010 s -- in com.giki.mess.campus.RulesTest
+2026-12-03T05:20:11.5799436Z [INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.110 s -- in com.giki.mess.campus.MenuSliceTest
+2026-12-03T05:20:13.1244123Z [INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.538 s -- in com.giki.mess.campus.IntegratedMessTest
+2026-12-03T05:20:13.2484699Z [INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.126 s -- in com.giki.mess.campus.PortalAccessTest
+2026-12-03T05:20:13.4030169Z [INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+2026-12-03T05:20:19.5277966Z [INFO] BUILD SUCCESS
+2026-12-03T05:20:19.6159401Z Attendance: 219/457 Java production lines (47.92%)
+2026-12-03T05:20:19.6160355Z Billing: 1170/1254 Java production lines (93.30%)
+2026-12-03T05:20:19.6160823Z Campus: 405/494 Java production lines (81.98%)
+2026-12-03T05:20:19.6161285Z Combined: 1794/2205 Java production lines (81.36%)
+2026-12-03T05:20:21.7617925Z Artifact download URL: https://github.com/bareerasultan1/Mess-Management-System/actions/runs/47041647924/artifacts/15687839776
