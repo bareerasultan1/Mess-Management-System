@@ -26,14 +26,6 @@ public final class Rules {
         if (value < 1 || value > 5) throw new IllegalArgumentException("Choose a rating from 1 to 5.");
         return value;
     }
-    public static boolean transition(String from, String to) {
-        return switch (from) {
-            case "OPEN" -> "IN_REVIEW".equals(to);
-            case "IN_REVIEW" -> "RESOLVED".equals(to);
-            case "RESOLVED" -> "CLOSED".equals(to);
-            default -> false;
-        };
-    }
     public static Optional<Kind> dueKind(LocalDate due, Clock clock) {
         LocalDate today = LocalDate.now(clock);
         if (today.isBefore(due)) return Optional.empty();

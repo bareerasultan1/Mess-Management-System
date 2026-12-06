@@ -6,7 +6,9 @@ import java.util.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.giki.mess.campus.domain.*;
+import com.giki.mess.campus.domain.CaseTransitions;
+import com.giki.mess.campus.domain.Conflict;
+import com.giki.mess.campus.domain.Rules;
 
 @Service
 public class Feedback {
@@ -32,7 +34,7 @@ public class Feedback {
         return store.list(escalated,Rules.offset(page));
     }
     public void move(UUID ref, String from, String to) {
-        if (from == null || !Rules.transition(from,to)) throw new IllegalArgumentException("Invalid status transition.");
+        if (from == null || !CaseTransitions.allows(from,to)) throw new IllegalArgumentException("Invalid status transition.");
         if (!store.move(ref,from,to,clock.instant())) throw new Conflict();
     }
     @Transactional

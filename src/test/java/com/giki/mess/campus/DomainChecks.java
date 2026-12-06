@@ -2,6 +2,7 @@ package com.giki.mess.campus;
 
 import java.time.*;
 import java.util.UUID;
+import com.giki.mess.campus.domain.CaseTransitions;
 import com.giki.mess.campus.domain.Rules;
 import com.giki.mess.campus.contract.AlertEvent;
 import com.giki.mess.campus.contract.BillingAdapter;
@@ -54,9 +55,9 @@ public final class DomainChecks {
         String[] states = {"OPEN", "IN_REVIEW", "RESOLVED", "CLOSED", "open", "UNKNOWN"};
         for (int from = 0; from < states.length; from++) {
             for (int to = 0; to < states.length; to++) {
-                check(Rules.transition(states[from], states[to]) == (from < 3 && to == from + 1));
+                check(CaseTransitions.allows(states[from], states[to]) == (from < 3 && to == from + 1));
             }
-            check(!Rules.transition(states[from], null));
+            check(!CaseTransitions.allows(states[from], null));
         }
     }
 

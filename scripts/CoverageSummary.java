@@ -7,7 +7,7 @@ import java.util.*;
 class CoverageSummary {
     public static void main(String[] files) {
         Map<String,Map<Integer,Boolean>> sources=new TreeMap<>();
-        Set<String> included=Set.of("AlertEvent","BillingAdapter","Rules","DeliveryPool");
+        Set<String> included=Set.of("AlertEvent","BillingAdapter","CaseTransitions","Rules","DeliveryPool");
         for(String file:files) {
             var project=ProjectDataLoader.load(new File(file));
             for(var entry:project.getClasses().entrySet()) {
