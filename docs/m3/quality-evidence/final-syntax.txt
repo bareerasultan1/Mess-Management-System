@@ -1,0 +1,1 @@
+PASS javac syntax parse on 39 Java sources (dependency type checks excluded)

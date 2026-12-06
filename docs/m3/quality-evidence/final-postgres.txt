@@ -1,0 +1,9 @@
+PASS draft hidden; menu and event rolled back together; publication committed
+PASS recovered committed event in a fresh backend; replay: one inbox row per student
+PASS stale update, rating 0/1/5/6, threshold before/at, repeat escalation, resolution and exclusions
+PASS M3-DB-01 duplicate slot and draft rating rejected without changing stored rows
+PASS M3-DB-02 invalid outbox row raised a check violation and rolled back menu state and version
+PASS M3-DB-03 stale complaint transition retained resolution and its timestamp
+PASS forced recipient FK failure, rolled-back delivery, delayed retry, successful durable recovery
+MEASURE ops=2000 db_ops_per_s=30187.8 p95_ms=0.013 errors=0 END
+Workload: 1 backend, 3 inbox rows (1 for measured student), 2,000 indexed hot reads in one PL/pgSQL loop; SQL-only timings.

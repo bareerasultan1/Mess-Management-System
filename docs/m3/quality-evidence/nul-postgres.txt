@@ -1,0 +1,10 @@
+
+PostgreSQL stand-alone backend 17.4
+backend> 	 1: convert_from	(typeid = 25, len = -1, typmod = -1, byval = f)
+2026-12-06 17:42:06.295 PKT [10760] ERROR:  invalid byte sequence for encoding "UTF8": 0x00
+2026-12-06 17:42:06.295 PKT [10760] STATEMENT:  select convert_from(decode('610062','hex'),'UTF8');
+
+	----
+2026-12-06 17:42:06.296 PKT [10760] LOG:  checkpoint starting: shutdown immediate
+2026-12-06 17:42:06.320 PKT [10760] LOG:  checkpoint complete: wrote 3 buffers (6.0%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.005 s, sync=0.004 s, total=0.025 s; sync files=2, longest=0.003 s, average=0.002 s; distance=0 kB, estimate=0 kB; lsn=0/2252DE8, redo lsn=0/2252DE8
+backend>

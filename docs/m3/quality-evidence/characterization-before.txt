@@ -1,0 +1,25 @@
+PASS 85 domain and translation contract checks
+PASS two distinct background workers; third offer deferred; no caller-thread delivery; shutdown drained
+---- IntelliJ IDEA coverage runner ----
+tracing ...
+include patterns:
+com.giki.mess.campus.domain.*
+com.giki.mess.campus.contract.*
+com.giki.mess.campus.alerts.DeliveryPool
+exclude patterns:
+PASS 85 domain and translation contract checks
+Class transformation time: 0.0431962s for 287 classes or 1.5050940766550523E-4s per class
+---- IntelliJ IDEA coverage runner ----
+tracing ...
+include patterns:
+com.giki.mess.campus.domain.*
+com.giki.mess.campus.contract.*
+com.giki.mess.campus.alerts.DeliveryPool
+exclude patterns:
+PASS two distinct background workers; third offer deferred; no caller-thread delivery; shutdown drained
+Class transformation time: 0.0103725s for 74 classes or 1.401689189189189E-4s per class
+AlertEvent.java 11/11 instrumented lines
+BillingAdapter.java 3/4 instrumented lines
+DeliveryPool.java 8/8 instrumented lines
+Rules.java 19/20 instrumented lines
+Offline subset 41/43 (95.3%)
