@@ -21,7 +21,9 @@ public record AlertEvent(UUID id, Instant occurred, Kind kind, String recipient,
         Objects.requireNonNull(kind);
         if (summary == null || summary.isBlank() || summary.length() > 250)
             throw new IllegalArgumentException("Alert summary must contain 1 to 250 characters.");
-        if (kind.requiresRecipient != (recipient != null) || recipient != null && recipient.isBlank())
+        if (summary.indexOf('\0') >= 0)
+            throw new IllegalArgumentException("Alert summary cannot contain a NUL character.");
+        if (kind.requiresRecipient != (recipient != null) || recipient != null && (recipient.isBlank() || recipient.indexOf('\0') >= 0))
             throw new IllegalArgumentException("Invalid alert audience.");
     }
 }
