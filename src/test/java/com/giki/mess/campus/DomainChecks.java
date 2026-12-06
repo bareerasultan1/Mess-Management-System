@@ -25,11 +25,7 @@ public final class DomainChecks {
         rejects(() -> Rules.text("  ", 10));
         rejects(() -> Rules.text("large", 4));
         rejects(() -> Rules.text(null, 4));
-        check(Rules.transition("OPEN","IN_REVIEW"));
-        check(Rules.transition("IN_REVIEW","RESOLVED"));
-        check(Rules.transition("RESOLVED","CLOSED"));
-        check(!Rules.transition("CLOSED","OPEN"));
-        check(!Rules.transition("OPEN","RESOLVED"));
+        checkCaseTransitions();
         check(Rules.meal("LUNCH").equals("LUNCH"));
         rejects(() -> Rules.meal("SNACK"));
         rejects(() -> Rules.text("private\0fixture",2000));
@@ -50,7 +46,33 @@ public final class DomainChecks {
         check(event.id().equals(id) && event.occurred().equals(midnight));
         check(event.kind() == AlertEvent.Kind.BILL && event.recipient().equals("student"));
         rejects(() -> BillingAdapter.translate(new BillingAdapter.Notice(id,midnight,"student","PAID")));
-        rejects(() -> new AlertEvent(id,midnight,AlertEvent.Kind.BILL,null,"Bill available"));
+        checkAlertAudiences(id, midnight);
         System.out.println("PASS " + checks + " domain and translation contract checks");
+    }
+
+    private static void checkCaseTransitions() {
+        String[] states = {"OPEN", "IN_REVIEW", "RESOLVED", "CLOSED", "open", "UNKNOWN"};
+        for (int from = 0; from < states.length; from++) {
+            for (int to = 0; to < states.length; to++) {
+                check(Rules.transition(states[from], states[to]) == (from < 3 && to == from + 1));
+            }
+            check(!Rules.transition(states[from], null));
+        }
+    }
+
+    private static void checkAlertAudiences(UUID id, Instant occurred) {
+        for (var kind : new AlertEvent.Kind[]{AlertEvent.Kind.BILL, AlertEvent.Kind.DUE, AlertEvent.Kind.OVERDUE}) {
+            check(new AlertEvent(id, occurred, kind, "student", "Bill update").recipient().equals("student"));
+            rejects(() -> new AlertEvent(id, occurred, kind, null, "Bill update"));
+            rejects(() -> new AlertEvent(id, occurred, kind, "  ", "Bill update"));
+        }
+        for (var kind : new AlertEvent.Kind[]{AlertEvent.Kind.MENU, AlertEvent.Kind.ANNOUNCEMENT, AlertEvent.Kind.SPECIAL_MEAL}) {
+            check(new AlertEvent(id, occurred, kind, null, "Campus update").recipient() == null);
+            rejects(() -> new AlertEvent(id, occurred, kind, "student", "Campus update"));
+        }
+        check(new AlertEvent(id, occurred, AlertEvent.Kind.MENU, null, "x".repeat(250)).summary().length() == 250);
+        rejects(() -> new AlertEvent(id, occurred, AlertEvent.Kind.MENU, null, "x".repeat(251)));
+        rejects(() -> new AlertEvent(id, occurred, AlertEvent.Kind.MENU, null, "  "));
+        rejects(() -> new AlertEvent(id, occurred, AlertEvent.Kind.MENU, null, null));
     }
 }
