@@ -20,9 +20,7 @@ public class Workers {
 
     @Scheduled(fixedDelay=250)
     public void poll() {
-        for (int i=0; i<2; i++) {
-            if (!pool.offer(this::drain)) return;
-        }
+        pool.offerDrains(this::drain);
     }
     private void drain() {
         try { for (int n=0; n<8 && delivery.runOne(); n++) { /* bounded drain */ } }

@@ -20,14 +20,17 @@ public final class WorkerChecks {
                 catch(InterruptedException e) {Thread.currentThread().interrupt();throw new AssertionError(e);}
                 finally {finished.countDown();}
             };
-            if(!workers.offer(hold) || !workers.offer(hold) || !started.await(5,TimeUnit.SECONDS))
-                throw new AssertionError("Both asynchronous workers must start");
             try {
+                workers.offerDrains(hold);
+                if (!started.await(5,TimeUnit.SECONDS))
+                    throw new AssertionError("Both asynchronous workers must start");
+                workers.offerDrains(overflow::incrementAndGet);
                 if(workers.offer(overflow::incrementAndGet) || overflow.get()!=0 || names.size()!=2
                     || names.contains(Thread.currentThread().getName())) throw new AssertionError("Saturation was unsafe");
             } finally {release.countDown();}
             if(!finished.await(5,TimeUnit.SECONDS)) throw new AssertionError("Workers did not drain");
         }
+        if (overflow.get() != 0) throw new AssertionError("Saturated work was queued");
         System.out.println("PASS two distinct background workers; third offer deferred; no caller-thread delivery; shutdown drained");
     }
 }
