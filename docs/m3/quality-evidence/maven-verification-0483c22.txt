@@ -1,0 +1,40 @@
+Milestone 3 verification
+Tested commit: 0483c228652178d73fce9d41d29d81eeca42c2d5
+User terminal: BUILD SUCCESS on 6 December 2026 at 19:00:14 PKT.
+Reports read from the same clean checkout. No Maven or SQL credentials retained.
+
+Module | Tests | Failures | Errors | Skipped
+Attendance | 38 | 0 | 0 | 0
+Billing | 327 | 0 | 0 | 0
+Campus | 20 | 0 | 0 | 0
+Combined | 385 | 0 | 0 | 0
+
+CampusWorkflowTest
+PASS anonymousFeedbackCanBeResolvedWithoutDisclosingItsBodyInTracking
+PASS menuEditsRespectVersionVisibilityAndNotificationRules
+
+Selected runtime properties
+os.name: Windows 11
+java.version: 23.0.2
+java.vendor: Oracle Corporation
+
+JaCoCo report counters
+Scope | Line | Branch
+Attendance | 219/457 (47.92%) | 81/144 (56.25%)
+Billing | 1281/1367 (93.71%) | 408/519 (78.61%)
+Campus | 430/501 (85.83%) | 165/238 (69.33%)
+Overall Java production | 1930/2325 (83.01%) | 654/901 (72.59%)
+Core package subset | 1243/1348 (92.21%) | 518/654 (79.20%)
+Campus menu | 18/18 (100.00%) | 7/8 (87.50%)
+Campus alerts | 75/86 (87.21%) | 21/28 (75.00%)
+Campus feedback | 17/19 (89.47%) | 11/16 (68.75%)
+Campus contract | 19/19 (100.00%) | 20/20 (100.00%)
+
+PMD baseline and candidate (Maven plugin 3.26.0; PMD 7.7.0)
+d4ca7ac baseline compiled with mvn -o -B test-compile pmd:pmd: 1 finding
+Priority 3 | EmptyControlStatement | src/main/java/com/giki/mess/campus/alerts/Workers.java:28 | Empty for statement
+0483c22 verified candidate: 2 findings
+Priority 3 | EmptyControlStatement | src/main/java/com/giki/mess/campus/alerts/Workers.java:26 | Empty for statement
+Priority 3 | UnusedPrivateField | src/main/java/com/giki/mess/campus/contract/AlertEvent.java:12 | Avoid unused private fields such as 'requiresRecipient'.
+
+Billing SpotBugs: 0 bug instance(s), 0 error(s)

@@ -6,15 +6,15 @@
 
 Three local commits make event audience requirements explicit, give feedback transitions a focused owner, and make the delivery pool own its worker capacity. A separate verified correction rejects NUL characters in notification fields before PostgreSQL receives them. The final run passed 87 Java domain and contract checks, the worker saturation check, and the standalone PostgreSQL suite, including five contention scenarios and two failure injections.
 
-The published integrated baseline at `d4ca7ac` passed 383 Maven tests and its 60% gate with 82.18% weighted Java line coverage. The local Maven bootstrap still fails at DNS resolution. Full Spring/JDBC regression, new JaCoCo reports, and a post-change PMD comparison remain open.
+The published integrated baseline at `d4ca7ac` passed 383 Maven tests with 82.18% weighted Java line coverage. The user ran the full verification on `0483c22` on 6 December. All 385 tests passed, including both new Spring/PostgreSQL workflows. The candidate reached 83.01% overall Java line coverage and 92.21% on the documented core-package subset. The Maven PMD report was generated. [Verification evidence](quality-evidence/maven-verification-0483c22.txt)
 
 ## Baseline and scope
 
 The isolated checkout `mess-m3-quality` starts at the exact upstream Git commit `d4ca7ac7c6b896a973fcaf51b552efe282fbec4b`, tree `f3428c7401013ccdb97dd8cddd8bce75311bb4d4`. All 271 tracked files matched their Git blobs before changes. The checkout is shallow and lacks the upstream parent history. Direct Git transport failed, while GitHub supplied the baseline object metadata and source comparison used to verify a local source copy. The two earlier HTTP workflows, three standalone SQL checks and integration evidence were carried forward at `9395f78`. The original feature branch and integration worktree were preserved. [Prior integration report](INTEGRATION-TESTING.md)
 
-The published [Actions run](https://github.com/bareerasultan1/Mess-Management-System/actions/runs/47046454302) ran 38 attendance, 327 billing and 18 campus tests with no failure, error or skip. Its checkout, Maven suites, PMD step, coverage gate and artifact upload passed. The added `CampusWorkflowTest` cases first appear in the local integration changes. Their latest source passed the Java syntax parse. Executing them needs Maven and test database access.
+The published [Actions run](https://github.com/bareerasultan1/Mess-Management-System/actions/runs/47046454302) ran 38 attendance, 327 billing and 18 campus tests with no failure, error or skip. Its checkout, Maven suites, PMD step, coverage gate and artifact upload passed. The candidate run passed 38 attendance, 327 billing and 20 campus tests with no failure, error or skip. Both added `CampusWorkflowTest` cases passed.
 
-The local run used Windows, Python 3.10, JDK 21 for portable checks and PostgreSQL 17.4 in single-user mode with a copied disposable cluster. The build attempt used JDK 23. The project CI uses JDK 22 and a disposable PostgreSQL 17 service. Changes were limited to logic that could be checked independently of the blocked Spring execution. Spring scheduling and service call sites receive only the corresponding dispatch or transition-policy delegation.
+The portable checks used Windows, Python 3.10, JDK 21 and PostgreSQL 17.4 in single-user mode with a copied disposable cluster. The successful full build used Windows PowerShell 7, Oracle JDK 23.0.2, Maven 3.9.9 and a local PostgreSQL 17 test cluster. Running from the user's Windows terminal restored Maven Central and loopback access. Project CI uses JDK 22 and a disposable PostgreSQL 17 service.
 
 ## Code-quality audit and remediation order
 
@@ -24,7 +24,7 @@ The local run used Windows, Python 3.10, JDK 21 for portable checks and PostgreS
 | RF-01 | Event audience was inferred by a list of three kinds in the record constructor | Medium maintenance impact. A new event kind would silently use the broadcast rule unless developers also edited a separate expression. | Low | Refactored and characterized |
 | RF-03 | The scheduled poll loop and executor both hard-coded capacity as two | Medium maintenance impact. Changing one may underuse workers or increase rejected submissions. Current saturation behavior was sound. | Low | Refactored and checked with latches |
 | RF-02 | A general-purpose `Rules` class owned feedback state transitions alongside text, rating, pagination and reminder checks | Low runtime impact, medium maintainability impact. Reviewing a change to the feedback lifecycle required inspecting a mixed-responsibility class. | Low | Refactored and checked across the transition matrix |
-| QD-01 | `Delivery.runOne` combines claiming, JDBC mapping, the nested savepoint, retry calculation and progress recording | Medium maintenance impact. Changing the placement of retry updates can affect transaction recovery. | Medium | Open. Keep the verified transaction design until the complete Spring/JDBC suite is available. |
+| QD-01 | `Delivery.runOne` combines claiming, JDBC mapping, the nested savepoint, retry calculation and progress recording | Medium maintenance impact. Changing the placement of retry updates can affect transaction recovery. | Medium | Open technical debt. Current transaction and recovery behavior passed the Spring/JDBC suite. |
 | QD-02 | The cursor decision in `PostgresInbox.deliver` and `deliver_page.sql` each assume a 128-row page | Medium maintenance impact. The two values can drift and change fan-out completion. Current replay and fan-out passed baseline tests. | Medium | Open. Any change needs a JDBC binding check and partition boundary tests. |
 | QD-03 | `MenuRepository.list` implements optional predicates and bindings in two places | Low to medium maintenance impact. A new filter can add a predicate without its parameter. Published-only filtering passed existing tests. | Medium | Open. A query rewrite would need runnable integration and query-plan checks. |
 
@@ -68,7 +68,7 @@ After
 if (from == null || !CaseTransitions.allows(from, to)) // reject invalid transition
 ```
 
-The three legal edges and default denial use the original switch. A typed state enum was considered. It would also change how HTTP and SQL strings are converted and increase the verification scope. The Git call-site audit found the feedback service and the characterization test as the callers of the old utility method. The test exercises 36 source/destination pairs and six null destinations. All 85 checks and the worker test passed before and after. The SQL stale-transition check preserved the resolution timestamp. The end-to-end HTTP transition case awaits Maven execution. [After](quality-evidence/rf-02.txt) · [SQL](quality-evidence/final-postgres.txt)
+The three legal edges and default denial use the original switch. A typed state enum was considered. It would also change how HTTP and SQL strings are converted and increase the verification scope. The Git call-site audit found the feedback service and the characterization test as the callers of the old utility method. The test exercises 36 source/destination pairs and six null destinations. All 85 checks and the worker test passed before and after. The SQL stale-transition check preserved the resolution timestamp. The logged-in MockMvc transition case also passed against PostgreSQL. [After](quality-evidence/rf-02.txt) · [SQL](quality-evidence/final-postgres.txt)
 
 ### RF-03 · Delivery pool owns dispatch capacity · 66e4d31
 
@@ -94,11 +94,11 @@ A getter for pool capacity would fix the duplicate literal while leaving the sch
 
 | ID | Finding, action and verification | Disposition |
 | --- | --- | --- |
-| CAPA-04 | A Java notification summary containing an embedded NUL was accepted at `804e6c0`. PostgreSQL independently rejected the UTF-8 payload containing byte `0x00`. At `7a50e77`, constructor validation rejected NUL in both summary and recipient. The same suite then passed all 87 checks. | Close for the tested Java contract and PostgreSQL encoding boundary. Full Spring caller regression is pending. |
+| CAPA-04 | A Java notification summary containing an embedded NUL was accepted at `804e6c0`. PostgreSQL independently rejected the UTF-8 payload containing byte `0x00`. At `7a50e77`, constructor validation rejected NUL in both summary and recipient. The same suite then passed all 87 checks. | Closed for the tested inputs. The full Spring suite also passed on the candidate. |
 | CAPA-01 | M2 added NUL rejection in `Rules.text`. The final run still rejects the original menu/feedback text fixture. | Prior closure reconfirmed for that fixture. CAPA-04 concerns the separate notification contract. |
 | CAPA-02 / CAPA-03 | M2 addressed five Pylint findings in the PostgreSQL and HTTP scripts. Historical before/after logs show five to zero. The current Python installation has no Pylint module. | Prior closure retained for the recorded revision. Current lint recheck remains open. |
 | M3-CAPA-01 | Earlier version of the team report retained the 378-test coverage numbers. The current integration report and its CI excerpt identify the two revisions separately. | Reconciled in the supplementary evidence. The historical XML is retained with its own provenance. |
-| M3-CAPA-02 / M3-CAPA-03 | Menu edit and feedback resolution HTTP coverage was added during integration. Standalone SQL and pure domain scenarios pass, while local Spring execution is blocked. | Open pending the two MockMvc workflows. |
+| M3-CAPA-02 / M3-CAPA-03 | Menu edit and feedback resolution HTTP coverage was added during integration. Standalone SQL and domain scenarios passed. The two MockMvc workflows also passed on the candidate. | Closed for the covered workflows. |
 | INS-M2-01 | Recorded Fagan inspection covers attendance and fingerprint flow. Attendance C01–C07 and the recorded fingerprint retest belong to that review. The project has no recorded attendance inspection evidence covering these three campus modules. | Existing attendance record preserved. Individual dispositions were not reopened or claimed here. |
 
 CAPA-04 is a corrective behavior change for an unpersistable input. RF-01 through RF-03 are behavior-preserving changes and reduce the chance of future drift. The new Java tests use the existing `RulesTest` entry points and the standalone script. [Red](quality-evidence/capa-04-red.txt) · [Green](quality-evidence/capa-04-green.txt) · [PostgreSQL rejection](quality-evidence/nul-postgres.txt)
@@ -111,11 +111,11 @@ CAPA-04 is a corrective behavior change for an unpersistable input. RF-01 throug
 | JDK `jdeprscan --release 21` on offline classes | 0 deprecated Java SE uses reported | 0 reported |
 | All campus Java sources parsed | 37 on published baseline | 39 including the carried-forward HTTP test and the new case policy |
 | Syntax for JavaScript and Python | Historical JavaScript check passed | Node syntax and Python byte compilation passed |
-| Maven PMD 3.26.0 | Published CI step succeeded. The log alone provides no severity counts. | Blocked at Maven bootstrap |
-| Billing SpotBugs | Published CI reports 0 bug instances and 0 errors | No fresh run. Billing source is outside the change set. |
+| Maven PMD 3.26.0 | Reanalyzed compiled `d4ca7ac` offline with PMD 7.7.0. One priority-3 finding. | Two priority-3 findings. Report generation succeeded. |
+| Billing SpotBugs | Published CI reports 0 bug instances and 0 errors | 0 bug instances and 0 errors |
 | Pylint | Historical 5 warnings corrected. Local module missing. | Local module missing. |
 
-No new finding, false-positive classification, or warning suppression was recorded in the checks run locally. Full-system PMD totals, severity breakdown, and fresh tool findings remain open. [Quality evidence](quality-evidence)
+Both PMD reports flag the existing empty loop body in `Workers.drain`. The loop's condition calls `delivery.runOne()` and bounds the drain to eight events. The candidate also reports `UnusedPrivateField` for `Kind.requiresRecipient`, which the enclosing `AlertEvent` constructor reads directly. That finding is a false positive. The source and PMD rules stayed intact for the verified build. The XRef and parent-menu warnings in the terminal output concern HTML report rendering. [PMD and test evidence](quality-evidence/maven-verification-0483c22.txt)
 
 ## Coverage comparison
 
@@ -123,14 +123,14 @@ The repository gate sums Java production-line counters from the three Maven repo
 
 | Scope | Retained JaCoCo at 195417c line / branch | Published d4ca7ac | Local candidate |
 | --- | --- | --- | --- |
-| Overall Java production | 1,794/2,205 · 81.36% / 634/898 · 70.60% | 1,905/2,318 · 82.18% line / branch total unavailable in the CI log | Full JaCoCo pending |
-| Narrow core packages | 1,173/1,282 · 91.50% / 502/651 · 77.11% | Diagnostic counters unavailable in the CI log | Full JaCoCo pending |
-| Campus menu | 18/18 · 100.00% / 7/8 · 87.50% | — | Full JaCoCo pending |
-| Campus alerts | 72/84 · 85.71% / 17/28 · 60.71% | — | Full JaCoCo pending |
-| Campus feedback | 17/19 · 89.47% / 9/16 · 56.25% | — | Full JaCoCo pending |
-| Shared event contracts | 13/14 · 92.86% / 18/22 · 81.82% | — | Full JaCoCo pending |
+| Overall Java production | 1,794/2,205 · 81.36% / 634/898 · 70.60% | 1,905/2,318 · 82.18% line / branch total unavailable in the CI log | 1,930/2,325 · 83.01% / 654/901 · 72.59% |
+| Narrow core packages | 1,173/1,282 · 91.50% / 502/651 · 77.11% | Diagnostic counters unavailable in the CI log | 1,243/1,348 · 92.21% / 518/654 · 79.20% |
+| Campus menu | 18/18 · 100.00% / 7/8 · 87.50% | — | 18/18 · 100.00% / 7/8 · 87.50% |
+| Campus alerts | 72/84 · 85.71% / 17/28 · 60.71% | — | 75/86 · 87.21% / 21/28 · 75.00% |
+| Campus feedback | 17/19 · 89.47% / 9/16 · 56.25% | — | 17/19 · 89.47% / 11/16 · 68.75% |
+| Shared event contracts | 13/14 · 92.86% / 18/22 · 81.82% | — | 19/19 · 100.00% / 20/20 · 100.00% |
 
-On the same offline IntelliJ coverage tool, the published subset hit **40/43 lines (93.0%)**, the pre-refactor characterization run hit **41/43 (95.3%)**, and the candidate hit **47/50 (94.0%)**. The new checks covered more lines while the change increased the instrumented denominator. This figure covers `Rules`, `AlertEvent`, `BillingAdapter`, and `DeliveryPool`, plus the extracted `CaseTransitions` in the candidate. It provides no system or per-module JaCoCo delta. The open paths include Spring authorization and exception mapping on the new cases, scheduler lifecycle through the framework, and full live transaction regression. [Retained XML breakdown](quality-evidence/retained-jacoco-breakdown.txt) · [Final offline counters](quality-evidence/final-offline-coverage.txt)
+Overall line coverage increased by 0.83 percentage points compared with the published main run. Campus line coverage rose from 81.98% to 85.83%. JaCoCo measured the complete Maven run. The earlier offline IntelliJ results cover only `Rules`, `AlertEvent`, `BillingAdapter`, `DeliveryPool`, and the extracted `CaseTransitions`. That subset went from 40/43 covered lines at the published baseline to 47/50 at the candidate. [Retained XML breakdown](quality-evidence/retained-jacoco-breakdown.txt) · [Final offline counters](quality-evidence/final-offline-coverage.txt)
 
 ## Regression, concurrency and robustness
 
@@ -170,13 +170,15 @@ python scripts/postgres-check.py --pg-bin $pgBin --standalone-data $fixtureData 
 | --- | --- |
 | Three distinct refactorings and before/after evidence | Three source commits, baseline characterization and scoped verification recorded |
 | Defensive programming, corrective action and regression | CAPA-04 red and green commits recorded with actual failing and passing executions |
-| 60% automated core coverage | Published integrated CI passed its gate. Narrow baseline figures are available from the retained XML. Candidate JaCoCo is pending. |
+| 60% automated core coverage | The candidate passed the gate with 83.01% overall line coverage. The narrower core-package subset measured 92.21%. |
 | Concurrency and two deliberate failures | Executed on the local PostgreSQL fixture, plus the worker saturation check |
-| Automated build, regressions and static tools | Published CI is green. Local scoped regression and static checks passed. Maven, HTTP, JaCoCo and PMD for the candidate remain pending. |
+| Automated build, regressions and static tools | Candidate Maven build passed with 385 tests. Both new HTTP workflows passed. JaCoCo and PMD reports were generated. A CI run of the candidate is pending. |
 | Traceability and reproducibility | Commit IDs, case references and exact verification commands recorded. M2 vector-level coverage and outstanding CAPA tracking remain in the integration report. |
 
-The 500-user mixed acceptance workload and real browser walkthrough from the integration phase remain open. Pending build evidence is the release blocker for the local quality candidate.
+The 500-user mixed acceptance workload and real browser walkthrough from the integration phase remain open. The branch is verified locally. Candidate CI and the team submission package remain outstanding.
 
 ## AI usage log
 
 6 December 2026 · OpenAI Codex. Verified the upstream commit and file identities, imported the earlier integration evidence into the isolated checkout, reviewed project sources and the Fagan, RTM, CAPA and static-analysis material, added characterization cases, implemented the three local refactorings and the NUL rejection, ran the recorded checks, and wrote the coverage analysis and report. The duplicate-cursor-size and transaction-boundary findings were left for a runnable Spring/JDBC suite.
+
+6 December 2026 · The user ran the full Windows verification. Codex checked the Surefire, JaCoCo, PMD and SpotBugs reports, reanalyzed the compiled baseline with the same PMD version, and updated the evidence with the observed results.
