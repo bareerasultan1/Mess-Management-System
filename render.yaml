@@ -1,0 +1,33 @@
+services:
+  - type: web
+    name: giki-mess-teacher-demo
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /api/session
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: demo,integrated
+      - key: MESS_BIND
+        value: 0.0.0.0
+      - key: MESS_DEMO_PASSWORD
+        generateValue: true
+      - key: RENDER_DB_URL
+        fromDatabase:
+          name: giki-mess-teacher-demo-db
+          property: connectionString
+      - key: MESS_DB_USER
+        fromDatabase:
+          name: giki-mess-teacher-demo-db
+          property: user
+      - key: MESS_DB_PASSWORD
+        fromDatabase:
+          name: giki-mess-teacher-demo-db
+          property: password
+
+databases:
+  - name: giki-mess-teacher-demo-db
+    plan: free
+    region: singapore
+    postgresMajorVersion: "17"
+    ipAllowList: []
